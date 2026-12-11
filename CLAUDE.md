@@ -134,14 +134,16 @@ to improve and start a nightly 9pm opus lab to fine tune using the lab we have."
   match), MRR, key-term checks. `FLOOR` in the test only ever goes up. Print it:
   `NODE_PATH=<jsdom> node tests/search-eval.test.cjs --score`. v2.119.0 → v2.119.1: top5 28 → 29 of 29, key-term
   checks 21 → 32 of 35, top1 27 → 25 (two near-ties flipped; first targets for the lab), MRR 0.948 → 0.910.
-- **Search lab (nightly scheduled task, 9 PM ET, Opus).** Works ONLY on branch **`lab/search`** (never `main`;
-  Pages deploys from `main` only) and on the practice-copy artifact. Its log is `lab/SEARCH-LAB.md` on that branch.
+- **Search lab (nightly scheduled task, about 9 PM ET, Opus).** Works ONLY on branch **`lab/search`** (never `main`;
+  Pages deploys from `main` only). Its log is `lab/SEARCH-LAB.md` on that branch.
   One change a night to `cfp-search-core.js` / `cfp-search.js` / `reader-search.js`, kept only if every test passes
   and no yardstick score drops; it may add original cases. **Nothing reaches `main` until Jack says "ship" in a
   chat** — then a chat merges `lab/search` by PR with a version bump.
-- **`scripts/build_lab.mjs [outDir] [label]`** builds the practice copy from the checkout: every app file except
-  `assets/` media, no service worker, no gist sync, a PRACTICE COPY ribbon. It prints the `{as,path}` list for a
-  multi-file artifact publish (LAB artifact https://claude.ai/artifact/GujUHdHbYrVfgmgwbT2rbT).
+- **`scripts/build_lab.mjs [outDir] [label]`** builds a practice copy from the checkout: every app file except
+  `assets/` media, no service worker, no gist sync, a PRACTICE COPY ribbon; it prints the `{as,path}` list for a
+  multi-file artifact publish. **Not published yet:** the LAB artifact (https://claude.ai/artifact/GujUHdHbYrVfgmgwbT2rbT)
+  is still the Dec 7 single-file copy of v2.118.2, which has no search. Publishing an artifact requires the
+  publisher to have read every file (about 6 MB here), so the nightly lab does not refresh it.
 - Tests: 75/75 node (`search-core` 12, `search-eval` 2), `duo-browser.cjs` all passed; real-Chrome paste check at 390px.
 
 ### v2.119.0 — one search for everything + saved pasted questions
