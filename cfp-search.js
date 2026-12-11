@@ -99,7 +99,7 @@
       var heads = [].slice.call(p.querySelectorAll('.collapsible-header, .ch'));
       heads.forEach(function (h) {
         var title = cleanTitle(h.textContent), content = h.nextElementSibling;
-        if (!content) return;
+        if (!content || NAV_ONLY.test(title)) return;   // a list of links matches every question and explains none
         out.push({ id: 'r' + course + tab + out.length, type: 'reader', course: course, file: file, tab: tab, tabLabel: tabs[tab], title: title, text: content.innerHTML || '' });
       });
       [].slice.call(p.querySelectorAll('.section-card, .card')).forEach(function (c) {
@@ -110,6 +110,7 @@
     });
     return out;
   }
+  var NAV_ONLY = /^jump to a learning objective/i;
   function cleanTitle(s) { return C.plain(s).replace(/[−+☆★]\s*$/, '').replace(/\s*[−+☆★]\s*$/, '').trim(); }
 
   function ensureIndex(cb) {
@@ -201,15 +202,16 @@
       var kt = C.keyTerms(ix, q, 10);
       st.terms = kt;
       var use = kt.filter(function (k) { return !st.off[k.t]; });
-      res = C.search(ix, { terms: use }, { paste: true, typeWeight: typeWeight });
+      st.kind = C.pasteKind(q);
+      res = C.search(ix, { terms: use }, { paste: true, typeWeight: C.typeWeight(st.kind) });
       scheduleSave(res);
     } else {
-      res = C.search(ix, q, { typeWeight: typeWeight });
+      st.kind = null;
+      res = C.search(ix, q, { typeWeight: C.typeWeight() });
       st.terms = res.groups ? res.groups.map(function (g) { return { t: g.t, w: g.word }; }) : [];
     }
     st.last = res; render();
   }
-  function typeWeight(d) { return d.type === 'reader' ? 1.12 : d.type === 'cheat' ? 1.05 : 1; }
 
   function filtered() {
     if (!st.last) return [];
