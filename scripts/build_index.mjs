@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const SRC = process.argv[2] || 'src/study-home.src.html';
 const OUT = 'index.html';
-const APP_VERSION = 'v2.119.1';
+const APP_VERSION = 'v2.120.0';
 let html = readFileSync(SRC, 'utf8');
 
 const HEAD = `
@@ -523,6 +523,8 @@ html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="da
 html = html.replace('</head>', FRESH_UI + '</head>');
 // iPhone Duo fold layouts load LAST so their pose rules win (v2.115.0)
 html = html.replace('</head>', '<link rel="stylesheet" href="duo.css">\n</head>');
+// Phase 3 Today layout (v2.120.0): kit tiles, space pass, glance card. Loads after duo.css so it wins.
+html = html.replace('</head>', '<link rel="stylesheet" href="today-glance.css">\n<script src="today-glance.js" defer></script>\n</head>');
 
 // 1. viewport-fit=cover
 html = html.replace(
