@@ -109,6 +109,37 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.119.0 — one search for everything + saved pasted questions
+Jack, Dec 10–11 2026: searching for a tough practice question was hard (exact phrase only, one reader at a
+time, cards/questions not searchable). He picked smart matching + one app-wide search + paste-the-question,
+and: *"when I paste a full question it should save that question so we can use it to better our tests for the real test"*.
+- **`cfp-search-core.js`** (head, precached; also loaded by readers on demand) — dependency-free engine, Node-testable:
+  light stemming, stop words, CFP shorthand ↔ phrase (`ABBR`: RMD, ILIT, QTIP, NUA, LTC, QLAC…; indexed text keeps
+  the phrase words too), 401(k)/403(b) kept whole, typo (edit distance 1; 2 for ≥8 letters) + prefix expansion,
+  IDF ranking × coverage² × nearness, title boost. Typed searches: results with every word first (`partial` when none).
+  Paste mode (`looksPasted`: ≥110 chars / ≥16 words / A–D options): `keyTerms` drops question filler (`FILLER`) and
+  words the material never uses (client names), keeps rare terms, max 10.
+- **`cfp-search.js` + `cfp-search.css`** (after `study-activity.js`, before gist sync): `#csBar` is inserted right AFTER
+  `#appHeader` (a sibling — the Duo short-screen header is a no-wrap row); hidden with the header in study-focus/coach.
+  Full-screen `#csModal` (appended to `<body>`, not inside a scroller). Sources: `CARDS`, `MCQ` (+ `MCQWHY` why-nots),
+  `CALCGEN` (name + one `gen()` sample: formula/steps), `MODCHEAT`, and the three readers fetched from `apps/*-reading.html`
+  (precached) and parsed with DOMParser (`.section-panel#tab-x` / FP511 `.panel#panel-x` ↔ `.tab-btn[data-tab]`).
+  UI: course chips (All/FP511/FP512/FP513), paste key-term chips (tap to drop), **Best match** (top 5), the rest folded by
+  source. Card/question/formula → in-panel detail (correct option marked, why-nots). Cheat sheet → `openCheatSheet`.
+  Reader → `apps/fpX-reading.html#rs=<tab>~<title>~<w1|w2>`; `sessionStorage['cfp:search-return']` reopens the results on
+  return (15 min). `index.html#search=<q>` opens the panel (used by the readers' "Search all courses").
+- **Saved pasted questions:** `S.stuckQs = [{id:'p'+fnv(text), ts, text≤4000, terms[], top[3]{type,course,title}, course
+  (guess), opened[≤8], note}]` (cap 300), `S.stuckDel = {id: ts}` tombstones. Saved 1.2s after a paste settles and on close /
+  result tap; one entry per paste (edits update it; same text again = same id). 📝 Saved: note per question, delete,
+  **Copy all for Claude** / **Download .txt** (`exportText`). `mergeState` unions by id (newer `ts` wins), tombstone wins unless
+  the copy is newer; keys never synthesized; merge(x,x) idempotent. Synced by the existing gist sync. **Kaplan question text
+  lives only in the user's saved progress/gist — never commit it** (repo is public); when Jack hands over an export, write
+  NEW original questions on the weak topics (same rule as the FP513 build).
+- **`reader-search.js`:** loads `../cfp-search-core.js` and ranks sections with it (fallback: old exact phrase), handles the
+  `#rs=` deep link (opens tab + section, highlights the words, `#rsBack` "◀ Results" pill), and shows "Search all courses ›".
+- Read-only toward progress: no grading/scheduling/card state touched. Tests: `tests/search-core.test.cjs` (7),
+  `tests/search-dom.test.cjs` (7; stubs `fetch` with local files). 68/68 node, `duo-browser.cjs` 58/58.
+
 ### v2.118.2 — tab bar blocked by the toast; session length stuck at 3
 Jack, Nov 18 2026: after Continue learning then back to Today he could not tap the module tab for a few seconds,
 and Continue learning "just keeps giving me 3 question warm ups".

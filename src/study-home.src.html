@@ -586,6 +586,17 @@ function mergeState(a,b){
   if(a.fp513||b.fp513){ var fa=O(a.fp513),fb=O(b.fp513),ids={},off=[];
     (fa.official||[]).concat(fb.official||[]).forEach(function(r){ var k=r&&r.id?r.id:JSON.stringify(r); if(!ids[k]){ids[k]=1;off.push(r);} });
     out.fp513=Object.assign({},fb,fa,{init:!!(fa.init||fb.init),official:off}); }
+  // v2.119.0 saved (pasted) practice questions from search: union by id, newer ts wins; deletions are
+  // tombstones (stuckDel id→ts) that win over any copy not edited after the delete. Guarded: no new keys.
+  if(a.stuckQs||b.stuckQs||a.stuckDel||b.stuckDel){
+    var del=Object.assign({},O(b.stuckDel),O(a.stuckDel)),byId={},ord=[];
+    Object.keys(O(b.stuckDel)).forEach(function(k){ del[k]=Math.max(O(a.stuckDel)[k]||0,O(b.stuckDel)[k]||0); });
+    (Array.isArray(a.stuckQs)?a.stuckQs:[]).concat(Array.isArray(b.stuckQs)?b.stuckQs:[]).forEach(function(q){
+      if(!q||!q.id) return; var x=byId[q.id]; if(!x){byId[q.id]=q;ord.push(q.id);} else if((q.ts||0)>(x.ts||0)) byId[q.id]=q; });
+    var keep=ord.map(function(k){return byId[k];}).filter(function(q){ return !(del[q.id]&&del[q.id]>=(q.ts||0)); });
+    if(a.stuckQs||b.stuckQs) out.stuckQs=JSON.parse(JSON.stringify(keep));
+    if(a.stuckDel||b.stuckDel) out.stuckDel=del;
+  }
   return out;
 }
 window.cfpMergeState=mergeState;

@@ -7,7 +7,13 @@
  * Works on any reader that uses `.tab-btn[data-tab]` tabs + collapsible sections
  * (`.collapsible-header`/`.collapsible-content` or `.ch`/`.cc`). Injected after
  * reader-theme.js so its UI lives on <body> (outside the dark-mode filter wrapper).
- * Run via scripts/inject_reader_theme.mjs; precached in sw.js for offline. */
+ * Run via scripts/inject_reader_theme.mjs; precached in sw.js for offline.
+ *
+ * v2.119.0: smart matching — loads ../cfp-search-core.js (any word order, plurals, small typos,
+ * CFP shorthand like RMD/ILIT) and ranks sections; falls back to the old exact-phrase match if the
+ * core can't load. Handles `#rs=<tab>~<section title>~<word|word>` deep links from the app-wide
+ * search (opens that section, highlights the words, shows a "◀ Results" bar), and offers
+ * "Search all courses" (→ ../index.html#search=…). */
 (function () {
   'use strict';
   if (window.__readerSearch) return; window.__readerSearch = true;
@@ -37,6 +43,44 @@
     modal.querySelector('#rsClose').onclick = close;
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('on')) close(); });
     input.addEventListener('input', function () { clearTimeout(debounce); debounce = setTimeout(run, 140); });
+    var allBtn = modal.querySelector('#rsAll');
+    allBtn.onclick = function () { location.href = appUrl() + '#search=' + encodeURIComponent(input.value.trim()); };
+
+    // ---- smart matching: shared engine (same file the app uses) ----
+    var core = window.CFPSearchCore || null, cix = null;
+    if (!core) {
+      var me = document.querySelector('script[src*="reader-search.js"]');
+      var sc = document.createElement('script');
+      sc.src = (me ? me.getAttribute('src').replace(/reader-search\.js.*$/, '') : '../') + 'cfp-search-core.js';
+      sc.onload = function () { core = window.CFPSearchCore || null; if (modal.classList.contains('on')) run(); };
+      document.head.appendChild(sc);
+    }
+    function appUrl() { var me = document.querySelector('script[src*="reader-search.js"]'); return (me ? me.getAttribute('src').replace(/reader-search\.js.*$/, '') : '../') + 'index.html'; }
+
+    // ---- deep link from the app-wide search: #rs=<tab>~<title>~<w1|w2> ----
+    var m = /^#rs=([^~]*)~([^~]*)~?(.*)$/.exec(location.hash || '');
+    if (m) {
+      var dl = { tab: dec(m[1]), title: dec(m[2]), words: dec(m[3]).split('|').filter(Boolean) };
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      setTimeout(function () { deepLink(dl); }, 80);
+    }
+    function dec(x) { try { return decodeURIComponent(x || ''); } catch (e) { return x || ''; } }
+    function deepLink(dl) {
+      var idx = buildIndex(), norm = function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+      var want = norm(dl.title), hit = null;
+      for (var i = 0; i < idx.length && !hit; i++) {
+        var e = idx[i], dt = e.tab.getAttribute('data-tab');
+        if (norm(e.title) === want && (!dl.tab || dt === dl.tab)) hit = e;
+      }
+      for (var j = 0; j < idx.length && !hit; j++) if (norm(idx[j].title) === want) hit = idx[j];
+      if (!hit) return;
+      jumpTo(hit, dl.words.length ? dl.words : null);
+      var bar = el('div', 'rsBack', '');
+      bar.innerHTML = '<button type="button" id="rsBackBtn">◀ Results</button><span>' + esc(dl.words.slice(0, 6).join(' · ')) + '</span><button type="button" id="rsBackX" aria-label="Dismiss">✕</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('#rsBackBtn').onclick = function () { if (history.length > 1 && /index\.html|\/$/.test(document.referrer || '')) history.back(); else location.href = appUrl(); };
+      bar.querySelector('#rsBackX').onclick = function () { bar.remove(); clearHighlights(); };
+    }
 
     function open() { modal.classList.add('on'); setTimeout(function () { input.focus(); }, 50); }
     function close() { modal.classList.remove('on'); }
@@ -81,8 +125,10 @@
     function run() {
       var q = input.value.trim().toLowerCase();
       results.innerHTML = ''; count.textContent = '';
+      allBtn.style.display = q.length >= 2 ? '' : 'none';
       if (q.length < 2) return;
       var idx = buildIndex();
+      if (core) return runSmart(q, idx);
       var hits = [];
       for (var i = 0; i < idx.length; i++) {
         var e = idx[i], pos = e.hay.indexOf(q);
@@ -104,6 +150,31 @@
       });
     }
 
+    function runSmart(q, idx) {
+      if (!cix) cix = core.buildIndex(idx.map(function (e, i) { return { id: i, title: e.title, text: e.content.innerHTML, e: e }; }));
+      var paste = core.looksPasted(q);
+      var r = paste ? core.search(cix, { terms: core.keyTerms(cix, q, 10) }, { paste: true }) : core.search(cix, q);
+      var hits = r.hits.slice(0, 40);
+      count.textContent = hits.length ? (r.hits.length + ' match' + (r.hits.length > 1 ? 'es' : '')) : 'No matches';
+      if (r.partial && hits.length) { var n = el('div', null, 'No section has every word — closest first.'); n.className = 'rs-loc'; n.style.padding = '6px 12px'; results.appendChild(n); }
+      hits.forEach(function (h) {
+        var e = h.doc.e, terms = Object.keys(h.hits).map(function (k) { return h.hits[k]; });
+        var words = core.highlightWords(e.title + ' ' + e.body, terms);
+        var sn = core.snippet(e.content.innerHTML, terms, 170);
+        var item = el('button', null, ''); item.className = 'rs-item';
+        item.innerHTML = '<div class="rs-loc">' + esc(e.tabLabel) + ' › ' + markWords(esc(e.title || '(section)'), words) + '</div>' +
+          '<div class="rs-snip">' + (sn.lead ? '… ' : '') + markWords(esc(sn.text), words) + '</div>';
+        item.onclick = function () { jumpTo(e, words); close(); };
+        results.appendChild(item);
+      });
+    }
+    function wordsRx(words) {
+      var ws = (words || []).filter(Boolean).sort(function (a, b) { return b.length - a.length; })
+        .map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'); });
+      return ws.length ? new RegExp('(^|[^a-z0-9])(' + ws.join('|') + ')(?=[^a-z0-9]|$)', 'gi') : null;
+    }
+    function markWords(html, words) { var rx = wordsRx(words); return rx ? html.replace(rx, '$1<b>$2</b>') : html; }
+
     function jumpTo(e, q) {
       clearHighlights();
       try { e.tab.click(); } catch (err) {}
@@ -124,8 +195,9 @@
       });
     }
     function highlight(root, q) {
-      if (!root || !q) return 0;
-      var rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      if (!root || !q || (Array.isArray(q) && !q.length)) return 0;
+      var rx = Array.isArray(q) ? new RegExp(q.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'); }).sort(function (a, b) { return b.length - a.length; }).join('|'), 'gi')
+        : new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
       var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode: function (n) {
           if (!n.nodeValue || !rx.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
@@ -162,6 +234,7 @@
         '<div class="rs-panel">' +
           '<div class="rs-top"><input id="rsInput" type="search" placeholder="Search this reader…" autocomplete="off">' +
           '<span id="rsCount" class="rs-count"></span><button id="rsClose" class="rs-close" aria-label="Close">✕</button></div>' +
+          '<button id="rsAll" class="rs-all" type="button" style="display:none">🔍 Search all courses, cards &amp; questions ›</button>' +
           '<div id="rsResults" class="rs-list"></div>' +
         '</div>';
       return m;
@@ -184,6 +257,12 @@
         '.rs-snip{font:13px/1.45 system-ui;color:#444}' +
         '.rs-snip b{color:#1f2a33;background:#ffe9b8}' +
         'mark.rs-hi{background:#ffd86b;color:inherit;border-radius:2px;padding:0 1px}' +
+        '.rs-all{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid #eee4d4;background:#fbf7f0;color:#b0541f;font:700 13px system-ui;padding:10px 14px;cursor:pointer}' +
+        '#rsBack{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:9002;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 90px);background:#241c16;color:#fff;border-radius:999px;padding:4px 6px 4px 4px;box-shadow:0 8px 24px -8px rgba(0,0,0,.55);font:600 13px system-ui}' +
+        '#rsBack span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}' +
+        '#rsBack button{border:none;border-radius:999px;min-height:36px;padding:0 12px;font:700 13px system-ui;cursor:pointer;background:#dc6b3a;color:#fff;flex:0 0 auto}' +
+        '#rsBack #rsBackX{background:transparent;color:#fff;padding:0 8px}' +
+        'html[data-theme="dark"] .rs-all{background:#1c150f;color:#f0a070;border-color:#3a2e25}' +
         'html[data-theme="dark"] .rs-panel{background:#241c16;color:#ece3d9}' +
         'html[data-theme="dark"] #rsInput{background:#1c150f;color:#ece3d9;border-color:#3a2e25}' +
         'html[data-theme="dark"] .rs-top{border-color:#3a2e25}' +
