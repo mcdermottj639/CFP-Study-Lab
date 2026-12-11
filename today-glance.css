@@ -1,0 +1,110 @@
+/* today-glance.css (v2.120.0) — Phase 3 Today layout, display only.
+   Evidence and stat tiles in the Duet kit tile look, phone space pass (countdown pills on one row,
+   one-line intro, links fill the row, one-line evidence rows), and the Today glance card
+   (course path, this week, pace) built by today-glance.js. Loads after duo.css. */
+:root {
+  --dk-green-bg: #f0fdf4; --dk-green-bd: #bbf7d0; --dk-green-lbl: #15803d; --dk-green-val: #065f46; --dk-green-sub: #16a34a;
+  --dk-red-bg:   #fef2f2; --dk-red-bd:   #fecaca; --dk-red-lbl:   #b91c1c; --dk-red-val:   #991b1b; --dk-red-sub:   #dc2626;
+  --dk-amber-bg: #fffbeb; --dk-amber-bd: #fde68a; --dk-amber-lbl: #b45309; --dk-amber-val: #78350f; --dk-amber-sub: #d97706;
+  --dk-blue-bg:  #eff6ff; --dk-blue-bd:  #bfdbfe; --dk-blue-lbl:  #1d4ed8; --dk-blue-val:  #1e3a8a; --dk-blue-sub:  #2563eb;
+  --dk-slate-bg: #f8fafc; --dk-slate-bd: #e2e8f0; --dk-slate-lbl: #475569; --dk-slate-val: #0f172a; --dk-slate-sub: #64748b;
+}
+html[data-theme="dark"] {
+  --dk-green-bg: rgba(6, 55, 31, .40);  --dk-green-bd: #14532d; --dk-green-lbl: #34d399; --dk-green-val: #a7f3d0; --dk-green-sub: #6ee7b7;
+  --dk-red-bg:   rgba(127, 29, 29, .22); --dk-red-bd:  #7f1d1d; --dk-red-lbl:   #fca5a5; --dk-red-val:   #fecaca; --dk-red-sub:   #fca5a5;
+  --dk-amber-bg: rgba(120, 72, 10, .24); --dk-amber-bd: #78350f; --dk-amber-lbl: #fbbf24; --dk-amber-val: #fde68a; --dk-amber-sub: #fcd34d;
+  --dk-blue-bg:  rgba(30, 58, 138, .25); --dk-blue-bd:  #1e3a8a; --dk-blue-lbl:  #93c5fd; --dk-blue-val:  #dbeafe; --dk-blue-sub:  #93c5fd;
+  --dk-slate-bg: rgba(148, 163, 184, .08); --dk-slate-bd: #334155; --dk-slate-lbl: #94a3b8; --dk-slate-val: #f1f5f9; --dk-slate-sub: #94a3b8;
+}
+/* Evidence tiles: Income and Tax style (small coloured label on top, big number). */
+.fp5-metric{display:flex!important;flex-direction:column;justify-content:flex-start!important;gap:3px;border:1px solid var(--dk-slate-bd)!important;background:var(--dk-slate-bg)!important;padding:8px 8px!important}
+.fp5-metric > span{order:-1;font-size:10px!important;font-weight:750;letter-spacing:.02em;text-transform:uppercase;overflow-wrap:anywhere;color:var(--dk-slate-lbl)!important;line-height:1.2}
+.fp5-metric > b{font-size:20px!important;line-height:1.1;color:var(--dk-slate-val)!important}
+.fp5-metric[data-fp5ev="prof"]{background:var(--dk-green-bg)!important;border-color:var(--dk-green-bd)!important}
+.fp5-metric[data-fp5ev="prof"] > span{color:var(--dk-green-lbl)!important}
+.fp5-metric[data-fp5ev="prof"] > b{color:var(--dk-green-val)!important}
+.fp5-metric[data-fp5ev="recalled"]{background:var(--dk-blue-bg)!important;border-color:var(--dk-blue-bd)!important}
+.fp5-metric[data-fp5ev="recalled"] > span{color:var(--dk-blue-lbl)!important}
+.fp5-metric[data-fp5ev="recalled"] > b{color:var(--dk-blue-val)!important}
+/* Right-page stat tiles: slate tiles; labels are long, so no uppercase. */
+.fp5-stats div{background:var(--dk-slate-bg)!important;border:1px solid var(--dk-slate-bd)}
+.fp5-stats span{color:var(--dk-slate-lbl)!important}
+.fp5-stats b{color:var(--dk-slate-val)}
+.fp5-ev > div{background:var(--dk-slate-bg)!important;border:1px solid var(--dk-slate-bd)}
+.fp5-ev span{color:var(--dk-slate-lbl)!important}
+.fp5-ev b{color:var(--dk-slate-val)}
+/* Top·bottom: keep a corner free for the floating Duo + menu buttons, so the title wraps around them. */
+html[data-duo-pose="seated"] #duoTop::before{content:"";float:right;width:150px;height:40px;margin:0 -4px 2px 6px}
+@media (max-width:360px){.fp5-metric > span{text-transform:none;letter-spacing:0;font-size:10.5px!important}}
+/* Phase 3 (Dec 11 2026): one-line intro under the title */
+#appHeader .sub[data-tg-intro]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#appHeader > div:first-child{min-width:0}
+#appHeader > .center[hidden]{display:none!important}
+
+/* ── Phase 3 space pass (Jack, Dec 11 2026: fill space, numbers up top, detail below). Display only. ── */
+/* Phone: the two countdown pills share one row instead of stacking */
+@media (max-width:520px){
+  .fp5-countdowns{flex-direction:row!important;flex-wrap:wrap;gap:6px!important}
+  .fp5-countdowns{column-gap:5px!important}
+  .fp5-countdowns .fp5-days{flex:0 1 auto;margin:0!important;white-space:nowrap;padding:4px 7px!important;gap:4px!important}
+  /* "Recalled later" fits on one line, so the three count tiles stay short */
+  .fp5-metric > span{letter-spacing:0!important;font-size:9.5px!important;overflow-wrap:normal!important;white-space:nowrap}
+  /* Read / Practice / Module hub fill the row with no empty end */
+  .fp5-links{display:flex!important;gap:6px!important}
+  .fp5-links .btn{flex:1 1 auto;justify-content:center;text-align:center;margin:0!important}
+}
+/* Selected objective: each evidence figure is one short row (number, then its label) */
+.fp5-ev > div{display:flex!important;align-items:baseline;gap:8px;padding:7px 10px!important}
+.fp5-ev > div > b{flex:none}
+.fp5-ev > div > span{margin:0!important;min-width:0}
+@media (max-width:359px){.fp5-metric > span{white-space:normal!important}}
+
+/* ── Ideas 7 · 8 · 15: glance card above the FP513 card (left page in Book). Display only. ── */
+#todayGlance{margin:0 0 12px;padding:11px 12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+#todayGlance[hidden]{display:none!important}
+#todayGlance .lg-sec{min-width:0}
+#todayGlance .lg-lbl{font-size:10.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;line-height:1.2}
+#todayGlance button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 7 · path */
+#todayGlance .lg-track{position:relative;display:grid;grid-template-columns:repeat(var(--lg-n,4),minmax(0,1fr));gap:6px}
+#todayGlance .lg-track::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:var(--line);z-index:0}
+#todayGlance .lg-step{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:6px 3px;border-radius:10px;
+  border:1px solid var(--dk-slate-bd);background:var(--dk-slate-bg);color:var(--dk-slate-val);text-align:center;line-height:1.2}
+#todayGlance .lg-step b{font-size:12px;font-weight:800;white-space:nowrap}
+#todayGlance .lg-step span{font-size:11.5px;font-weight:650;white-space:nowrap}
+#todayGlance .lg-step small{font-size:10.5px;color:var(--dk-slate-sub);white-space:nowrap}
+#todayGlance .lg-done{background:var(--dk-green-bg);border-color:var(--dk-green-bd);color:var(--dk-green-val)}
+#todayGlance .lg-done span{color:var(--dk-green-lbl)}
+#todayGlance .lg-now{background:var(--dk-blue-bg);border-color:var(--dk-blue-lbl);color:var(--dk-blue-val);box-shadow:0 0 0 1px var(--dk-blue-lbl) inset}
+#todayGlance .lg-now small{color:var(--dk-blue-lbl);font-weight:700}
+#todayGlance .lg-late{background:var(--dk-red-bg);border-color:var(--dk-red-bd);color:var(--dk-red-val)}
+#todayGlance .lg-late small{color:var(--dk-red-lbl);font-weight:700}
+#todayGlance .lg-unset{border-style:dashed}
+#todayGlance .lg-unset span{color:var(--dk-slate-sub);font-weight:600}
+#todayGlance .lg-unset small{color:var(--brand,#c8643b);font-weight:700}
+/* 8 · week strip */
+#todayGlance .lg-week{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-top:1px solid var(--line);padding-top:10px}
+#todayGlance .lg-figs{display:grid;grid-template-columns:repeat(var(--lg-f,4),minmax(0,1fr));gap:6px}
+#todayGlance .lg-fig{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;padding:6px 8px;border-radius:10px;border:1px solid var(--dk-slate-bd);background:var(--dk-slate-bg);text-align:left}
+#todayGlance .lg-fig b{font-size:18px;font-weight:800;line-height:1.1;color:var(--dk-slate-val);white-space:nowrap}
+#todayGlance .lg-fig small{font-size:10.5px;color:var(--dk-slate-lbl);line-height:1.2;white-space:nowrap}
+#todayGlance .lg-dayrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px}
+#todayGlance .lg-days{display:flex;gap:4px}
+#todayGlance .lg-day{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:10.5px;font-weight:700;
+  background:var(--dk-slate-bg);border:1px solid var(--dk-slate-bd);color:var(--dk-slate-lbl)}
+#todayGlance .lg-day.later{opacity:.55}
+#todayGlance .lg-day.on{background:var(--dk-green-lbl);border-color:var(--dk-green-lbl);color:#fff}
+#todayGlance .lg-day.today{box-shadow:0 0 0 2px var(--dk-blue-lbl)}
+#todayGlance .lg-start{padding:7px 12px;font-size:12.5px;white-space:nowrap;margin:0}
+/* 15 · pace */
+#todayGlance .lg-pace{padding:8px 10px;border-radius:10px;border:1px solid var(--dk-amber-bd);background:var(--dk-amber-bg);min-width:0}
+#todayGlance .lg-pace .lg-lbl{color:var(--dk-amber-lbl);margin-bottom:2px}
+#todayGlance .lg-pace-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#todayGlance .lg-pace-row b{font-size:24px;font-weight:800;line-height:1.1;color:var(--dk-amber-val)}
+#todayGlance .lg-pace-row span{font-size:12.5px;font-weight:650;color:var(--dk-amber-val)}
+#todayGlance .lg-pace small{display:block;font-size:10.5px;color:var(--dk-amber-lbl);line-height:1.3;margin-top:2px}
+/* wide screens: week box and pace side by side */
+@media (min-width:700px){html:not([data-duo-pose]) #todayGlance .lg-week.lg-has-pace{grid-template-columns:minmax(0,1fr) minmax(170px,240px);align-items:stretch}}
+@media (max-width:359px){#todayGlance{padding:10px}#todayGlance .lg-fig{padding:5px 6px}#todayGlance .lg-fig b{font-size:16px}#todayGlance .lg-fig small,#todayGlance .lg-step small{font-size:10px}#todayGlance .lg-fig small{white-space:normal;overflow-wrap:anywhere}#todayGlance .lg-step span{font-size:10.5px}}
+.tg-flash{animation:tgFlash 1.6s ease-out}
+@keyframes tgFlash{0%,40%{box-shadow:0 0 0 3px var(--dk-blue-lbl)}100%{box-shadow:0 0 0 3px transparent}}
