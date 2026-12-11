@@ -109,6 +109,43 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.119.1 — paste-mode search tuning + the search lab (yardstick, practice-copy builder)
+Jack, Dec 11 2026: pasted a major-medical deductible/coinsurance question; the key terms were "george, recently,
+according, calculations…", "deductible" was missing, and the worked MOOP question sat 7th. Then: *"Do all we can
+to improve and start a nightly 9pm opus lab to fine tune using the lab we have."*
+- **`keyTerms` (paste mode) — rare is not the same as important.** `buildIndex` now also counts `edf` = how many
+  TEACHING docs (everything except `type:'mcq'` question stems) use a term. A term the teaching material never
+  uses is a **story word** (client names, incidental verbs) and is dropped; a capitalized first name (`FIRST`,
+  names that double as CFP words left out) is dropped even when a case study uses it; a capitalized unknown word
+  gets no fuzzy guess. Selection weight = rarity × how established the term is in teaching docs. More question
+  filler (`recently`, `according`, `calculations`…). The weight only picks WHICH ten terms; `search()` still ranks by
+  plain rarity (measured best on the yardstick).
+- **`pasteKind(text)`** → `'calc'` when the paste has ≥2 amounts and asks for a number; `typeWeight(kind)` (moved
+  into the core so the app and the yardstick share it) then lifts worked questions (1.3) and formulas (1.35) above
+  readers. Typed searches and concept pastes keep reader 1.12 / cheat 1.05.
+- **Shorthand:** MOOP ↔ "maximum out of pocket" / "out-of-pocket maximum/limit", OOP, copayment ↔ copay.
+- **Stem fix:** a plural used to lose its last letter when it ended in a double consonant (`calls` → `cal`, so
+  "covered calls" never met "covered call"; same for bills, sells). Undoubling now happens only after -ed/-ing and
+  never for ll/ss/zz.
+- **`cfp-search.js`:** reader sections titled "Jump to a learning objective" (a list of links) are not indexed.
+- **Yardstick — `tests/fixtures/search-eval.json` + `tests/search-eval.test.cjs`.** 29 ORIGINAL paste-style
+  questions (never Kaplan/textbook wording — the repo is public; a test checks none is in the bank), each with the
+  result it should surface and key-term expectations, scored on the real app index: top1/top3/top5 (top 5 = Best
+  match), MRR, key-term checks. `FLOOR` in the test only ever goes up. Print it:
+  `NODE_PATH=<jsdom> node tests/search-eval.test.cjs --score`. v2.119.0 → v2.119.1: top5 28 → 29 of 29, key-term
+  checks 21 → 32 of 35, top1 27 → 25 (two near-ties flipped; first targets for the lab), MRR 0.948 → 0.910.
+- **Search lab (nightly scheduled task, about 9 PM ET, Opus).** Works ONLY on branch **`lab/search`** (never `main`;
+  Pages deploys from `main` only). Its log is `lab/SEARCH-LAB.md` on that branch.
+  One change a night to `cfp-search-core.js` / `cfp-search.js` / `reader-search.js`, kept only if every test passes
+  and no yardstick score drops; it may add original cases. **Nothing reaches `main` until Jack says "ship" in a
+  chat** — then a chat merges `lab/search` by PR with a version bump.
+- **`scripts/build_lab.mjs [outDir] [label]`** builds a practice copy from the checkout: every app file except
+  `assets/` media, no service worker, no gist sync, a PRACTICE COPY ribbon; it prints the `{as,path}` list for a
+  multi-file artifact publish. **Not published yet:** the LAB artifact (https://claude.ai/artifact/GujUHdHbYrVfgmgwbT2rbT)
+  is still the Dec 7 single-file copy of v2.118.2, which has no search. Publishing an artifact requires the
+  publisher to have read every file (about 6 MB here), so the nightly lab does not refresh it.
+- Tests: 75/75 node (`search-core` 12, `search-eval` 2), `duo-browser.cjs` all passed; real-Chrome paste check at 390px.
+
 ### v2.119.0 — one search for everything + saved pasted questions
 Jack, Dec 10–11 2026: searching for a tough practice question was hard (exact phrase only, one reader at a
 time, cards/questions not searchable). He picked smart matching + one app-wide search + paste-the-question,
@@ -1538,7 +1575,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.118.2`) on every shippable change so installed apps auto-update
+  (current: `v2.119.1`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.

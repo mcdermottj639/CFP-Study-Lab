@@ -73,3 +73,64 @@ test('HTML in source text is stripped and entities decoded', () => {
   const ix2 = C.buildIndex([{ id: 1, title: 'x', text: '<p>Net&nbsp;unrealized appreciation</p>' }]);
   assert.equal(C.search(ix2, 'nua').hits.length, 1);
 });
+
+// ---- v2.119.1: paste-mode tuning (a pasted major-medical question surfaced the client's name, "recently" and "according") ----
+const DOCS2 = DOCS.map((d) => Object.assign({ type: 'card' }, d)).concat([
+  { id: 'hp', type: 'reader', title: 'Health plan cost sharing', text: 'The deductible is paid first. Coinsurance then splits covered expenses until the maximum out-of-pocket (MOOP) is reached. A major medical policy has a deductible, coinsurance and a stop-loss.' },
+  { id: 'hp2', type: 'card', title: 'Health Plans', text: 'What is a deductible? The amount the insured pays before the plan pays. Coinsurance applies after the deductible.' },
+  { id: 'hp3', type: 'card', title: 'Health Plans', text: 'Coinsurance is the percentage split after the deductible. Medical expense plans cap it with an out of pocket maximum.' },
+  { id: 'q1', type: 'mcq', title: 'Health Insurance', text: 'Walter recently bought a boat after a trip to the emergency room. Wilhelmina has a $1,000 deductible, 20% coinsurance and a $5,000 MOOP. With $25,000 of expenses the client pays $5,000.' },
+  { id: 'q2', type: 'mcq', title: 'Options', text: 'An investor writes covered calls against 100 shares. A covered call caps the upside.' },
+  { id: 'tb', type: 'card', title: 'Treasury bills', text: 'A T-bill is sold at a discount. Treasury bills mature in one year or less.' }
+]).concat(Array.from({ length: 40 }, (_, i) => ({ id: 'pad' + i, type: 'card', title: 'Estate note ' + i, text: 'A probate estate passes under the will; item ' + i + ' concerns trusts and gifting.' })));
+// (the 40 padding cards keep "deductible" under the too-common-to-help cutoff, as in the real 1,900-doc index)
+const ix2 = C.buildIndex(DOCS2);
+
+test('paste mode drops client names and story words, and keeps the concept words (deductible, coinsurance, MOOP)', () => {
+  // original wording (never paste a real course question into this public repo)
+  const q = `Walter recently went to the emergency room and was billed $3,400. His major medical policy has a $2,000 deductible, an 80% coinsurance provision and a $6,000 maximum out of pocket (MOOP).
+According to your calculations, how much of the medical expense must Walter pay?`;
+  const kt = C.keyTerms(ix2, q).map((k) => k.t);
+  ['deductibl', 'coinsuranc', 'moop'].forEach((t) => assert.ok(kt.includes(t), t + ' should be a key term: ' + kt));
+  ['walter', 'recently', 'recent', 'accord', 'calculation', 'calculat', 'emergency', 'room'].forEach((t) => assert.ok(!kt.includes(t), t + ' should be dropped: ' + kt));
+  assert.equal(kt[0], 'moop', 'the shorthand the question names leads: ' + kt);
+  assert.equal(C.pasteKind(q), 'calc');
+  const r = C.search(ix2, { terms: C.keyTerms(ix2, q) }, { paste: true, typeWeight: C.typeWeight(C.pasteKind(q)) });
+  assert.deepEqual(ids(r).slice(0, 2).sort(), ['hp', 'q1'], 'the worked question and the cost-sharing section lead: ' + ids(r).slice(0, 4));
+});
+
+test('a first name is dropped only when capitalized; a word used only in question stories never becomes a key term', () => {
+  // "wilhelmina" appears only in a question stem (type mcq) → story word, even though the index knows it
+  const kt = C.keyTerms(ix2, 'Wilhelmina has a plan with a large deductible and coinsurance. Which of the following statements about how the deductible works is correct for her policy this year?').map((k) => k.t);
+  assert.ok(!kt.includes('wilhelmina') && kt.includes('deductibl'), kt);
+  assert.equal(ix2.edf.wilhelmina, undefined); assert.equal(ix2.df.wilhelmina, 1);
+  // lowercase "grace" (grace period) is a concept, not a name
+  const ix3 = C.buildIndex(DOCS2.concat([{ id: 'gp', type: 'card', title: 'Grace period', text: 'The grace period keeps the policy in force for 31 days after a missed premium. During grace the insurer still pays.' }]));
+  const lower = C.keyTerms(ix3, 'During the grace period after a missed premium, which of the following statements best describes whether the life insurance policy remains in force?').map((k) => k.t);
+  assert.ok(lower.includes(C.stem('grace')), lower);
+  const name = C.keyTerms(ix3, 'Grace missed a premium on her life insurance policy last month. Which of the following statements best describes whether the policy remains in force today?').map((k) => k.t);
+  assert.ok(!name.includes(C.stem('grace')), name);
+});
+
+test('"maximum out of pocket", "out-of-pocket maximum" and MOOP all meet; copayment ↔ copay', () => {
+  assert.deepEqual(C.tokens('maximum out of pocket').map((x) => x.t), ['moop']);
+  assert.deepEqual(C.tokens('out-of-pocket maximum').map((x) => x.t), ['moop']);
+  assert.equal(ids(C.search(ix2, 'moop'))[0], 'hp');
+  assert.ok(ids(C.search(ix2, 'out of pocket maximum')).includes('hp3'));
+  assert.equal(C.tokens('copayments')[0].t, C.tokens('copay')[0].t);
+});
+
+test('plurals keep their last letter: calls ↔ call, bills ↔ bill (deferred still meets deferring)', () => {
+  assert.equal(C.stem('calls'), C.stem('call')); assert.equal(C.stem('calling'), C.stem('call'));
+  assert.equal(C.stem('bills'), C.stem('bill')); assert.equal(C.stem('sells'), C.stem('selling'));
+  assert.equal(C.stem('deferred'), C.stem('deferring')); assert.equal(C.stem('stopped'), C.stem('stop'));
+  assert.equal(ids(C.search(ix2, 'covered call'))[0], 'q2'); assert.equal(ids(C.search(ix2, 'covered calls'))[0], 'q2');
+  assert.equal(ids(C.search(ix2, 't-bills'))[0], 'tb'); assert.equal(ids(C.search(ix2, 'treasury bill'))[0], 'tb');
+});
+
+test('pasteKind: a question asking for a number is "calc", a which-statement question is "concept"', () => {
+  assert.equal(C.pasteKind('A bond pays a 5% coupon and yields 6%. Calculate the price of the $1,000 bond.'), 'calc');
+  assert.equal(C.pasteKind('Which of the following statements regarding a Section 1035 exchange is CORRECT?'), 'concept');
+  const w = C.typeWeight('calc'); assert.ok(w({ type: 'mcq' }) > w({ type: 'reader' }));
+  const t = C.typeWeight(); assert.ok(t({ type: 'reader' }) > t({ type: 'mcq' }));
+});

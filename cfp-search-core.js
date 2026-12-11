@@ -1,4 +1,4 @@
-/* CFP Study Lab — search engine core (v2.119.0). Dependency-free; runs in the browser
+/* CFP Study Lab — search engine core (v2.119.0; paste-mode tuning v2.119.1). Dependency-free; runs in the browser
  * (window.CFPSearchCore) and in Node (module.exports) so tests can pin behavior.
  *
  * Jack, Dec 10 2026: searching for a tough practice question was hard — exact-phrase only,
@@ -20,7 +20,12 @@
 
   var STOP = toSet('a an the and or but if then than that this these those of to in on at by for from with without into onto over under as is are was were be been being am do does did done has have had having it its it\'s they them their there here he she him her his hers we us our you your i me my mine what when where who whom whose why how which while also any each other such same so very can may might must will shall just only not no nor too more most less least much many few all both either neither one two per via vs about after before during between through up down out off again further once own s t');
   // Question-stem filler: dropped when a whole question is pasted (never from typed searches).
-  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want?');
+  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves');
+
+  // Common client first names used in question stories (paste mode only, and only when the pasted text
+  // capitalizes every use). Names that double as CFP words are left out on purpose: bill, grant, mark,
+  // frank, hope, cliff, sue, max, rich, penny, art, will, may, june, april, faith, joy, chase, miles, earl.
+  var FIRST = toSet('aaron abby adam adrian aiden alan albert alex alexa alexander alexis alice alicia allen allison amanda amber amy andrea andrew andy angela anita ann anna anne annie anthony antonio ashley audrey austin barbara barry becky ben benjamin beth betty beverly billy blake bob bobby bonnie brad bradley brandon brenda brian brianna bruce bryan caleb cameron carl carla carlos carmen carol caroline carolyn carrie catherine cathy charles charlie charlotte cheryl chloe chris christian christina christine christopher cindy claire clara clarence cody colin connie connor craig crystal curtis cynthia daisy dan dana daniel danielle danny darlene darren dave david dawn dean deborah debra denise dennis derek diana diane dianne don donald donna doris dorothy doug douglas dustin dylan ed eddie edgar edith edna edward edwin eileen elaine eleanor elena eli elizabeth ella ellen emily emma eric erica erin ethan eugene eva evan evelyn felicia fiona florence frances francis fred frederick gabriel gail gary gavin george gerald gina gladys glen glenn gloria gordon grace graham greg gregory hal hank hannah harold harry heather heidi helen henry herbert holly howard ian irene isaac isabel isabella ivan jack jackie jacob jacqueline jake james jamie jan jane janet janice jared jasmine jason jay jean jeff jeffrey jen jenna jennifer jenny jeremy jerry jesse jessica jill jim jimmy joan joann joanne joe joel john johnny jon jonathan jordan jose joseph josh joshua joyce juan judith judy julia julian julie justin karen karl kate katherine kathleen kathryn kathy katie kayla keith kelly ken kenneth kevin kim kimberly kyle larry laura lauren laurie lawrence leah lee leo leon leonard leslie lillian linda lindsay lisa liz logan lois lori louis louise lucas lucy luis luke lydia lynn mabel maggie marcus margaret maria marie marilyn mario marion marjorie marlene marsha martha martin marvin mary mason matt matthew maureen megan melanie melinda melissa michael michele michelle mike mildred mitchell molly monica morgan nadia nancy naomi natalie natasha nathan neil nicholas nick nicole nina noah nora norma oliver olivia oscar paige pam pamela patricia patrick patty paul paula pauline peggy pete peter phil philip phillip phyllis priya rachel ralph randy raymond rebecca regina renee rhonda ricardo richard rick ricky rita robert roberta robin rodney roger ron ronald rosa rose rosemary roy ruby russell ruth ryan sally sam samantha samuel sandra sandy sara sarah scott sean seth shane shannon sharon shawn sheila shelly sherry shirley sophia sophie stacy stan stanley stella stephanie stephen steve steven stuart susan suzanne sylvia tamara tammy tanya tara ted teresa terri terry thelma theresa thomas tiffany tim timothy tina todd tom tommy tony tracy travis trevor troy tyler valerie vanessa vera veronica vicki victor victoria vincent violet virginia vivian walter wanda warren wayne wendy wesley whitney william willie yolanda yvonne zach zachary zoe');
 
   // CFP shorthand. Each phrase (stemmed) found in text becomes the abbreviation token, and a
   // typed abbreviation matches the phrase — so "rmd" and "required minimum distributions" meet.
@@ -65,9 +70,10 @@
     ['tey', 'taxable equivalent yield'], ['mmda', 'money market deposit account'], ['gic', 'guaranteed investment contract'],
     ['ptp', 'publicly traded partnership'], ['mlp', 'master limited partnership'], ['llc', 'limited liability company'],
     ['flp', 'family limited partnership'], ['ab', 'a b trust'], ['csv', 'cash surrender value'],
-    ['coi', 'cost of insurance'], ['ad&d', 'accidental death dismemberment']
+    ['coi', 'cost of insurance'], ['ad&d', 'accidental death dismemberment'],
+    ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['oop', 'out of pocket']
   ];
-  var ALIAS = { ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
+  var ALIAS = { copayment: 'copay', copayments: 'copay', copays: 'copay', ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
 
   function toSet(s) { var o = Object.create(null); s.split(/\s+/).forEach(function (w) { if (w) o[w] = 1; }); return o; }
 
@@ -88,9 +94,12 @@
     if (/ies$/.test(w) && w.length > 4) w = w.slice(0, -3) + 'y';
     else if (/sses$/.test(w)) w = w.slice(0, -2);
     else if (/s$/.test(w) && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1);
-    if (/ing$/.test(w) && w.length > 5) w = w.slice(0, -3);
-    else if (/ed$/.test(w) && w.length > 4) w = w.slice(0, -2);
-    if (w !== o && /([bdfgklmnprt])\1$/.test(w)) w = w.slice(0, -1);   // deferr → defer
+    var cut = false;
+    if (/ing$/.test(w) && w.length > 5) { w = w.slice(0, -3); cut = true; }
+    else if (/ed$/.test(w) && w.length > 4) { w = w.slice(0, -2); cut = true; }
+    // deferr → defer, stopp → stop. Only after -ed/-ing, and never ll/ss/zz: "calls"/"calling" must stay with
+    // "call" and "bills" with "bill" (v2.119.1 — a plural used to lose its last letter: calls → cal).
+    if (cut && /([bdfgkmnprt])\1$/.test(w)) w = w.slice(0, -1);
     if (/e$/.test(w) && w.length > 4) w = w.slice(0, -1);              // require/required → requir
     return w;
   }
@@ -150,17 +159,18 @@
   // ---- index ----
   // docs: [{id, title, text, ...anything}] — text may be HTML; title is weighted higher.
   function buildIndex(docs) {
-    var df = Object.create(null), out = [];
+    var df = Object.create(null), edf = Object.create(null), out = [];
     docs.forEach(function (d) {
       var tt = tokens(d.title || '', { index: 1 }), bt = tokens((d.title || '') + ' . ' + (d.text || ''), { index: 1 });
       var title = Object.create(null), tf = Object.create(null), pos = Object.create(null);
       tt.forEach(function (x) { title[x.t] = 1; });
       bt.forEach(function (x, i) { tf[x.t] = (tf[x.t] || 0) + 1; (pos[x.t] = pos[x.t] || []).push(i); });
-      Object.keys(tf).forEach(function (k) { df[k] = (df[k] || 0) + 1; });
+      Object.keys(tf).forEach(function (k) { df[k] = (df[k] || 0) + 1; if (d.type !== 'mcq') edf[k] = (edf[k] || 0) + 1; });
       out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length });
     });
     var vocab = Object.keys(df);
-    return { entries: out, df: df, n: out.length, vocab: vocab, byLen: groupByLen(vocab) };
+    // edf = how many TEACHING docs (cards, readers, cheat sheets, formulas — everything but question stems) use a term.
+    return { entries: out, df: df, edf: edf, n: out.length, vocab: vocab, byLen: groupByLen(vocab) };
   }
   function groupByLen(v) { var g = Object.create(null); v.forEach(function (w) { (g[w.length] = g[w.length] || []).push(w); }); return g; }
 
@@ -207,22 +217,68 @@
     return alts.filter(function (a) { if (seen[a.t]) return false; seen[a.t] = 1; return true; }).slice(0, 8);
   }
 
-  // Paste mode: pick the key terms of a whole question — rare-in-this-app words first.
+  // Paste mode: pick the key terms of a whole question.
+  // v2.119.1 (Jack, Dec 11 2026: a major-medical deductible/coinsurance question surfaced "george", "recently",
+  // "according" and "calculations" as key terms and dropped "deductible"). Rare is not the same as important:
+  //  - story words — terms that only ever appear in question stems, never in the teaching material — drop out
+  //    (that is where client names and incidental verbs live);
+  //  - a capitalized first name drops out even when a case study uses it;
+  //  - the weight is rarity x how established the term is in the teaching material, so a concept word the
+  //    readers and cards use often ("deductible") outranks a rare incidental one. That weight (imp) only
+  //    decides WHICH ten terms are kept; search() still ranks by plain rarity (measured best on the yardstick,
+  //    tests/fixtures/search-eval.json).
+  function capInfo(text) {
+    var cap = Object.create(null), low = Object.create(null), m, re = /[A-Za-z][A-Za-z]*/g, t = plain(text);
+    while ((m = re.exec(t))) {
+      var w = m[0], l = w.toLowerCase();
+      if (/^[A-Z][a-z]+$/.test(w)) cap[l] = 1; else if (/^[a-z]/.test(w)) low[l] = 1;
+    }
+    return { cap: cap, low: low };
+  }
   function keyTerms(ix, text, max) {
     max = max || 10;
-    var toks = tokens(text, { paste: true }), agg = Object.create(null), order = [];
+    var toks = tokens(text, { paste: true }), agg = Object.create(null), order = [], ci = capInfo(text);
+    var edf = ix.edf || ix.df, satN = Math.log(1 + 12);
     toks.forEach(function (x) {
       if (!agg[x.t]) { agg[x.t] = { t: x.t, w: x.w, n: 0, abbr: !!x.abbr }; order.push(x.t); }
       agg[x.t].n++;
     });
     var list = order.map(function (k) { return agg[k]; }).filter(function (a) {
+      if (!a.abbr && FIRST[a.w] && ci.cap[a.w] && !ci.low[a.w]) return false;               // a client's first name
       var d = ix.df[a.t] || 0;
-      if (!d) { var ex = expand(ix, a.t); if (!ex.length) return false; a.fuzzy = 1; }   // names / words the material never uses
-      return d <= ix.n * 0.22 || a.abbr;                                                // too common to help
+      if (!d) {                                                                              // a word the app never uses
+        if (ci.cap[a.w] && !ci.low[a.w]) return false;                                      //   a name → no fuzzy guess
+        var ex = expand(ix, a.t); if (!ex.length) return false; a.fuzzy = ex[0].t;
+      }
+      a.ref = a.fuzzy || a.t;
+      a.e = edf[a.ref] || 0;
+      if (!a.e && !a.abbr && !/\d/.test(a.t)) return false;                                 // story word: question stems only
+      return (ix.df[a.ref] || 0) <= ix.n * 0.22 || a.abbr;                                   // too common to help
     });
-    list.forEach(function (a) { a.score = idf(ix, a.fuzzy ? (expand(ix, a.t)[0] || {}).t || a.t : a.t) * (1 + Math.log(a.n)) * (a.abbr ? 1.6 : 1); });
+    list.forEach(function (a) {
+      // established = used by several teaching docs, and mostly by teaching docs rather than question stories
+      var d = ix.df[a.ref] || 1;
+      var sat = a.abbr || /\d/.test(a.t) ? 1 : Math.min(1, 0.55 + 0.45 * Math.log(1 + a.e) / satN) * (0.6 + 0.4 * Math.min(1, a.e / d));
+      a.imp = idf(ix, a.ref) * sat * (a.fuzzy ? 0.7 : 1) * (a.abbr ? 1.6 : 1);
+      a.score = a.imp * (1 + 0.5 * Math.log(a.n));
+    });
     list.sort(function (a, b) { return b.score - a.score; });
-    return list.slice(0, max).map(function (a) { return { t: a.t, w: a.w, abbr: a.abbr }; });
+    return list.slice(0, max).map(function (a) { return { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 }; });
+  }
+
+  // Is the pasted question asking for a number? Then a worked question or formula is the best match.
+  function pasteKind(text) {
+    var s = plain(text), nums = (s.match(/\$\s?\d|\d\s?%|\b\d{1,3}(?:,\d{3})+\b/g) || []).length;
+    return nums >= 2 && /\b(how much|calculate|compute|what (?:is|are|was|will be|would be) (?:the|his|her|their) |amount|must \w+ pay|will \w+ (?:pay|receive|owe))\b/i.test(s) ? 'calc' : 'concept';
+  }
+
+  // How much each kind of result counts. Readers explain, so they lead by default; when the pasted question
+  // wants a number, a worked practice question or a formula is the better first answer.
+  function typeWeight(kind) {
+    return function (d) {
+      if (kind === 'calc') return d.type === 'mcq' ? 1.3 : d.type === 'calc' ? 1.35 : 1;
+      return d.type === 'reader' ? 1.12 : d.type === 'cheat' ? 1.05 : 1;
+    };
   }
 
   function looksPasted(text) {
@@ -316,6 +372,6 @@
   }
 
   return { plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
-    keyTerms: keyTerms, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
+    keyTerms: keyTerms, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });
