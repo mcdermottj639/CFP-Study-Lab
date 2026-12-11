@@ -6,7 +6,9 @@
 <title>CFP Study Home</title>
 <!-- pwa:head -->
 <link rel="stylesheet" href="coach.css">
+<link rel="stylesheet" href="cfp-search.css">
 <script src="coach-core.js"></script>
+<script src="cfp-search-core.js"></script>
 <script src="fp513-calc.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#d0613a">
@@ -929,6 +931,17 @@ function mergeState(a,b){
   if(a.fp513||b.fp513){ var fa=O(a.fp513),fb=O(b.fp513),ids={},off=[];
     (fa.official||[]).concat(fb.official||[]).forEach(function(r){ var k=r&&r.id?r.id:JSON.stringify(r); if(!ids[k]){ids[k]=1;off.push(r);} });
     out.fp513=Object.assign({},fb,fa,{init:!!(fa.init||fb.init),official:off}); }
+  // v2.119.0 saved (pasted) practice questions from search: union by id, newer ts wins; deletions are
+  // tombstones (stuckDel id→ts) that win over any copy not edited after the delete. Guarded: no new keys.
+  if(a.stuckQs||b.stuckQs||a.stuckDel||b.stuckDel){
+    var del=Object.assign({},O(b.stuckDel),O(a.stuckDel)),byId={},ord=[];
+    Object.keys(O(b.stuckDel)).forEach(function(k){ del[k]=Math.max(O(a.stuckDel)[k]||0,O(b.stuckDel)[k]||0); });
+    (Array.isArray(a.stuckQs)?a.stuckQs:[]).concat(Array.isArray(b.stuckQs)?b.stuckQs:[]).forEach(function(q){
+      if(!q||!q.id) return; var x=byId[q.id]; if(!x){byId[q.id]=q;ord.push(q.id);} else if((q.ts||0)>(x.ts||0)) byId[q.id]=q; });
+    var keep=ord.map(function(k){return byId[k];}).filter(function(q){ return !(del[q.id]&&del[q.id]>=(q.ts||0)); });
+    if(a.stuckQs||b.stuckQs) out.stuckQs=JSON.parse(JSON.stringify(keep));
+    if(a.stuckDel||b.stuckDel) out.stuckDel=del;
+  }
   return out;
 }
 window.cfpMergeState=mergeState;
@@ -3012,7 +3025,7 @@ autoBackup();
       <p style="font-size:11.5px;color:#9aa3b5;margin:8px 0 0;line-height:1.45"><b>On iPhone, keep this on “Automatic.”</b> The app then uses your <b>device default</b> voice — set it in Settings → Accessibility → Spoken Content → <b>Voices → English</b> (download <b>Ava</b> or another Enhanced/Premium voice and tap it to make it the default). iOS doesn’t show Enhanced/Premium labels to web apps and can’t use Siri voices — and forcing a specific voice here often sounds worse than the device default, so the list is mainly for desktop.</p>
     </div>
     <div id="cfpTkMsg" style="font-size:12.5px;color:#1f9d6b;text-align:center;min-height:16px;margin-top:10px"></div>
-    <div style="font-size:11px;color:#9aa3b5;text-align:center;margin-top:8px">CFP Study Home · v2.118.2</div>
+    <div style="font-size:11px;color:#9aa3b5;text-align:center;margin-top:8px">CFP Study Home · v2.119.0</div>
   </div>
 </div>
 <script>
@@ -3079,6 +3092,7 @@ autoBackup();
 <script src="fp513-course.js"></script>
 <script src="duo.js"></script>
 <script src="study-activity.js"></script>
+<script src="cfp-search.js"></script>
 <script src="cfp-gist-sync.js"></script>
 <script>
 if('serviceWorker' in navigator){
