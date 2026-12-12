@@ -310,7 +310,10 @@
         var best = 0, bt = null;
         for (var i = 0; i < g.alts.length; i++) {
           var a = g.alts[i], tf = e.tf[a.t]; if (!tf) continue;
-          var s = a.f * ((e.title[a.t] ? 2.2 : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
+          // Title boost: strong for a typed search (2-3 words naming a topic), small for a pasted question —
+          // one of ten pasted key terms in a title ("performance") is weak evidence and used to outrank the
+          // result that matched the question's specific words (search lab, Dec 11 2026: 2.2 → 0.5 in paste mode).
+          var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
           if (s > best) { best = s; bt = a.t; }
         }
         if (best) { sc += g.w * best; got += g.w; nGot++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
