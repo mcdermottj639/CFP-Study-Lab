@@ -109,6 +109,24 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.120.0 — Phase 3 Today layout (kit tiles, space pass, glance card)
+Jack, Dec 11 2026 (Duet promo plan, Phase 3): *"As much as we can I want us filling space… numbers and stats as much
+as we can should be up at top visual on first view and left page in book while deeper info is below and right
+page."* Built and checked in the LAB first, then brought here on his "CFP Study Lab".
+- **`today-glance.css`** (loaded after `duo.css` by `build_index.mjs`, precached in `sw.js`): Duet kit colour tokens
+  (green/red/amber/blue/slate, light + `html[data-theme="dark"]`), tile look for the FP513 Attempted/Proficient/
+  Recalled-later stats, tighter header and spacing so the first screen carries numbers, and a Top·bottom (seated)
+  fix: the Duo button no longer covers the module line.
+- **`today-glance.js`**: the header countdown hides when no date is set; the intro becomes one line
+  "Target: <exam>"; a **glance card** (`#todayGlance`) before `#fp513Today` shows the course path
+  (FP511 → FP512 → FP513 → CFP exam, each with date/days or "Set a date"), this week (study days, day streak,
+  study hours, unseen cards, Mon–Sun strip, Start my session) and **pace** (unseen cards ÷ days to the next exam,
+  rounded up).
+- Tests: `tests/duo-browser.cjs` all passed (58 ok), node tests without jsdom 27/27 (coach-core, fp513-calc,
+  fp513-pipeline, duo). The jsdom tests (coach-dom, fp513-dom, fp513-today, search-*) were **not run** here
+  (jsdom not installed). Layout check 320/390/Book/Top·bottom: main fails Top·bottom (Duo button covers the module
+  line), this version passes 4/4. Physical iPhone Duo not verified.
+
 ### v2.119.1 — paste-mode search tuning + the search lab (yardstick, practice-copy builder)
 Jack, Dec 11 2026: pasted a major-medical deductible/coinsurance question; the key terms were "george, recently,
 according, calculations…", "deductible" was missing, and the worked MOOP question sat 7th. Then: *"Do all we can
@@ -1575,7 +1593,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.119.1`) on every shippable change so installed apps auto-update
+  (current: `v2.120.0`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.
