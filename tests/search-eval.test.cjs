@@ -7,7 +7,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 29, top3: 30, top5: 31, mrr: 0.932, keyTerms: 41 }; // Dec 12: +3 cases (32); old 29 unchanged (mrr 0.955 on those)
+const FLOOR = { top1: 29, top3: 31, top5: 32, mrr: 0.939, keyTerms: 46 }; // Dec 13: more question filler (happen, since, bought, extra, let)
 
 class Local extends ResourceLoader {
   fetch(url) {

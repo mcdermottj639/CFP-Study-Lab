@@ -17,9 +17,10 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | v2.119.1 (lab start, Dec 11) | 25 | 27 | 29 | 0.910 | 32/35 |
 | lab night 1 (Dec 11): paste title boost 0.5 | 27 | 28 | 29 | 0.955 | 32/35 |
 | night 2 (Dec 12): same code, 32 cases (new baseline) | 29 | 30 | 31 | 0.932 | 41/50 |
+| night 3 (Dec 13): more question filler | 29 | 31 | 32 | 0.939 | 46/50 |
 
 ## Best build so far
-Code: lab night 1 (Dec 11), v2.120.0 + paste-mode title boost 0.5. On the 32-case yardstick (Dec 12): top 1 29, top 3 30, top 5 31/32, MRR 0.932, key terms 41/50 (the original 29 cases still score 0.955).
+Code: night 3 (Dec 13) = v2.120.0 + paste title boost 0.5 (night 1) + filler words happen/since/bought/extra/let (night 3). 32 cases: top 1 29, top 3 31, top 5 32/32, MRR 0.939, key terms 46/50.
 
 ## Backlog (highest value first)
 1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. For calc pastes, try matching the numbers' roles (deductible + coinsurance + MOOP all present) or a stronger coverage exponent.
@@ -28,15 +29,19 @@ Code: lab night 1 (Dec 11), v2.120.0 + paste-mode title boost 0.5. On the 32-cas
 4. Stemming: "-ly" (annually/annual, monthly/month) and "-ion/-ions" (calculation/calculate) do not meet. Measure before changing; a stem change touches every search.
 5. The yardstick only covers pasted questions. Add typed short searches (2-3 words, a typo, shorthand) as a second case type with their own floors.
 6. Snippets: check that the sentence shown for a result is the one that contains the matched concept words.
-7. Call risk (`fp513-call-risk`, rank 9, the only case outside the top 5): "redeem" never meets "call", and filler takes the slots. Try both fixes below.
-9. Question filler still picked as key terms: happen(s), since, bought, act, five, kind, certain, extra, let, fallen. Add to `FILLER` (general words, measure across all cases).
-10. Shorthand: "redeem / redeemed early / retire the bond" ↔ call. With "call" in place of "redeem" the same paste ranks 2nd.
+7. Call risk (`fp513-call-risk`) now 3rd. Shorthand "redeem / redeemed early / retire the bond" ↔ call (with "call" in place of "redeem" it ranked 2nd before the filler fix).
+9. Left out of FILLER on purpose (CFP meanings): act (Securities Act), five (five-year rule), kind (in-kind), certain (period certain), fallen (fallen angel). A context rule could drop them only when not next to their partner word.
 8. Grow the yardstick by up to 3 original cases a night (32 now), spread across FP511/FP512/FP513 and across calc and concept questions. 29 cases is small; a change that only helps these 29 is not an improvement.
 
 ## Waiting on Jack (optional)
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 13 2026 — night 3: more question filler (kept)
+- Merged main: already up to date. Before: top1 29, top3 30, top5 31/32, MRR 0.932, key terms 41/50.
+- Change: `FILLER` gains happen/happens/happened, since, bought, extra, let (paste mode only; typed searches unchanged). Skipped act, five, kind, certain, fallen (CFP meanings, backlog 9).
+- After: top1 29, top3 31, top5 32/32, MRR 0.939, key terms 46/50. Only `fp513-call-risk` moved (9th → 3rd, now picks bond + interest); no other rank changed. FLOOR raised.
+- Tests 74/75 (same `duo.test.cjs` failure as main). Browser check not run (only cfp-search-core.js changed).
 ### Dec 12 2026 — night 2: yardstick 29 → 32 cases (no code change)
 - Merged main: already up to date (v2.120.0). Before: top1 27, top3 28, top5 29/29, MRR 0.955, key terms 32/35.
 - Added 3 original cases: `fp513-call-risk` (concept, rank 9), `fp511-emergency` (calc, rank 1), `fp512-umbrella` (concept, rank 1).
