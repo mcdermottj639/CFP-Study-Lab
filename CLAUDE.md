@@ -109,6 +109,17 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.120.1 — search lab shipped (nights 1–3)
+Jack, Dec 13 2026: "Ship the CFP improvements" (the nightly search lab's changes on `lab/search`, merged by PR).
+- **Paste-mode title boost 0.5** (was 2.2; typed searches unchanged): one general pasted word in a title no longer
+  outranks the result matching the specific words.
+- **More question filler** in `FILLER`: happen(s/ed), since, bought, extra, let. Left out on purpose (CFP meanings):
+  act, five, kind (in-kind), certain (period certain), fallen (fallen angel).
+- **Yardstick 29 → 32 original cases.** Scores: top1 29, top3 31, top5 32/32, MRR 0.939, key terms 46/50 (`FLOOR` raised).
+- Cheap fix: `tests/duo.test.cjs` "duo.css loads last" now allows the v2.120.0 `today-glance.css` + `today-glance.js`
+  after it (was failing on main since v2.120.0). Tests 75/75 node, `duo-browser.cjs` all passed.
+- The nightly lab keeps working on `lab/search`; its log is `lab/SEARCH-LAB.md` (now also on main).
+
 ### v2.120.0 — Phase 3 Today layout (kit tiles, space pass, glance card)
 Jack, Dec 11 2026 (Duet promo plan, Phase 3): *"As much as we can I want us filling space… numbers and stats as much
 as we can should be up at top visual on first view and left page in book while deeper info is below and right
@@ -1593,7 +1604,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.120.0`) on every shippable change so installed apps auto-update
+  (current: `v2.120.1`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.

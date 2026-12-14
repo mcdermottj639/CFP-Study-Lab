@@ -24,7 +24,8 @@ test('short-screen rules only touch the app header', () => {
 test('duo.js parses, and the app, all readers and the service worker load it', () => {
   new vm.Script(read('duo.js'));
   const idx = read('index.html');
-  assert.match(idx, /<link rel="stylesheet" href="duo.css">\s*<\/head>/, 'duo.css loads last in <head>');
+  // v2.120.0: today-glance.css + its deferred script (Today kit tiles) are the only things allowed after duo.css; it builds on duo's layout.
+  assert.match(idx, /<link rel="stylesheet" href="duo.css">\s*(?:<link rel="stylesheet" href="today-glance.css">\s*<script src="today-glance.js" defer><\/script>\s*)?<\/head>/, 'duo.css is the last core sheet in <head> (only today-glance after it)');
   assert.match(idx, /<script src="fp513-course.js"><\/script>\s*<script src="duo.js"><\/script>/);
   for (const r of ['fp511', 'fp512', 'fp513']) {
     const h = read('apps/' + r + '-reading.html');
