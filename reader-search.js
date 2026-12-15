@@ -36,7 +36,7 @@
     var results = modal.querySelector('#rsResults');
     var count = modal.querySelector('#rsCount');
 
-    var index = null, debounce;
+    var index = null, debounce, saving;
 
     fab.onclick = open;
     modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
@@ -44,15 +44,29 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('on')) close(); });
     input.addEventListener('input', function () { clearTimeout(debounce); debounce = setTimeout(run, 140); });
     var allBtn = modal.querySelector('#rsAll');
-    allBtn.onclick = function () { location.href = appUrl() + '#search=' + encodeURIComponent(input.value.trim()); };
+    allBtn.onclick = function () { if (saving && !saving.commit()) return; location.href = appUrl() + '#search=' + encodeURIComponent(input.value.trim()); };
 
     // ---- smart matching: shared engine (same file the app uses) ----
     var core = window.CFPSearchCore || null, cix = null;
+    function enableSaving() {
+      if (saving || !core) return;
+      var course = (location.pathname.match(/fp51[123]/i) || [''])[0].toUpperCase();
+      saving = core.bindQuestionSave(input, modal.querySelector('#rsSave'), function (text) {
+        localStorage.setItem('cfp:reader-question:' + core.questionId(text), JSON.stringify({ text: text, course: course, ts: Date.now() }));
+      }, function (msg) { modal.querySelector('#rsSaveStatus').textContent = msg; });
+      saving.changed();
+    }
+    enableSaving();
+    modal.querySelector('#rsSaved').onclick = function () {
+      if (saving && !saving.commit()) return;
+      location.href = appUrl() + '#saved-questions';
+    };
     if (!core) {
       var me = document.querySelector('script[src*="reader-search.js"]');
       var sc = document.createElement('script');
       sc.src = (me ? me.getAttribute('src').replace(/reader-search\.js.*$/, '') : '../') + 'cfp-search-core.js';
-      sc.onload = function () { core = window.CFPSearchCore || null; if (modal.classList.contains('on')) run(); };
+      sc.onload = function () { core = window.CFPSearchCore || null; enableSaving(); if (modal.classList.contains('on')) run(); };
+      sc.onerror = function () { modal.querySelector('#rsSaveStatus').textContent = 'Open Search all courses to save.'; };
       document.head.appendChild(sc);
     }
     function appUrl() { var me = document.querySelector('script[src*="reader-search.js"]'); return (me ? me.getAttribute('src').replace(/reader-search\.js.*$/, '') : '../') + 'index.html'; }
@@ -83,7 +97,7 @@
     }
 
     function open() { modal.classList.add('on'); setTimeout(function () { input.focus(); }, 50); }
-    function close() { modal.classList.remove('on'); }
+    function close() { if (saving && !saving.commit()) return; modal.classList.remove('on'); }
 
     // ---- index (lazy, on first search; synchronous tab-probe = no flicker) ----
     function buildIndex() {
@@ -234,6 +248,8 @@
         '<div class="rs-panel">' +
           '<div class="rs-top"><input id="rsInput" type="search" placeholder="Search this reader…" autocomplete="off">' +
           '<span id="rsCount" class="rs-count"></span><button id="rsClose" class="rs-close" aria-label="Close">✕</button></div>' +
+          '<div class="rs-actions"><button id="rsSave" type="button" disabled>Save question</button><span id="rsSaveStatus" role="status"></span>' +
+          '<button id="rsSaved" type="button">Saved questions</button></div>' +
           '<button id="rsAll" class="rs-all" type="button" style="display:none">🔍 Search all courses, cards &amp; questions ›</button>' +
           '<div id="rsResults" class="rs-list"></div>' +
         '</div>';
@@ -246,8 +262,9 @@
         '#rsModal.on{display:flex}' +
         '.rs-panel{background:#fff;color:#22282e;width:100%;max-width:640px;border-radius:16px;box-shadow:0 24px 60px -18px rgba(0,0,0,.5);overflow:hidden;display:flex;flex-direction:column;max-height:84vh}' +
         '.rs-top{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #eee4d4}' +
-        '#rsInput{flex:1;border:1px solid #e2d8c6;border-radius:10px;padding:11px 12px;font:16px system-ui,-apple-system,sans-serif;background:#fbf7f0;color:#22282e}' +
+        '#rsInput{min-width:0;flex:1;border:1px solid #e2d8c6;border-radius:10px;padding:11px 12px;font:16px system-ui,-apple-system,sans-serif;background:#fbf7f0;color:#22282e}' +
         '#rsInput:focus{outline:none;border-color:#dc6b3a}' +
+        '.rs-actions{display:flex;align-items:center;gap:8px;padding:4px 14px;flex-wrap:wrap}.rs-actions button{background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;min-height:40px;padding:0 10px;cursor:pointer}.rs-actions button:disabled{opacity:.5}#rsSaved{margin-left:auto}#rsSaveStatus{font:13px system-ui}' +
         '.rs-count{font:600 12px system-ui;color:#9a8c78;white-space:nowrap}' +
         '.rs-close{border:none;background:#f1ece3;color:#6b6256;width:30px;height:30px;border-radius:8px;font-size:15px;cursor:pointer}' +
         '.rs-list{overflow:auto;padding:6px}' +
