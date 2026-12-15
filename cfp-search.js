@@ -339,7 +339,7 @@
     return (s.stuckQs || []).filter(function (q) { return q && !del[q.id]; });
   }
   function stuckOne(id) { return id ? stuck().filter(function (q) { return q.id === id; })[0] : null; }
-  function persist() { window.save(); }
+  function persist() { window.save(); window.dispatchEvent(new Event('cfp-review-change')); }
 
   function storeQuestion(text, details, ts) {
     var s = S_(), id = C.questionId(text), rows = s.stuckQs || [];

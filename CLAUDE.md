@@ -109,6 +109,9 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.120.4 — private saved-search review
+The enrolled app sends saved question text, keywords, top match labels, record IDs/timestamps and deletions to the private `cfp_review.saved_questions` table. The source is local saved progress. `cfp-review-sync.js` backfills on launch and retries offline work on reconnect, with per-record acknowledgements. The browser has write-only access through `public.cfp_submit_review`. A domain-specific device credential is derived locally from the enrolled private sync ID. Keep the sync ID, credential and question text out of the repository. The schema is in `sql/cfp-review.sql`. The Friday review uses the Supabase administrative connector for reads.
+
 ### v2.120.3 — scenario names and old saved chips
 George is ignored in query tokens in every capitalization, including possessives, before fuzzy matching. Saved pasted questions and their exports recalculate chips with the current search index. Viewing history preserves the original question, timestamp, notes, and historical result list.
 
