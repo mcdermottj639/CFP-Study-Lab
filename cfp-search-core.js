@@ -147,6 +147,8 @@
         i += hit.toks.length - 1; continue;
       }
       var t = st[i];
+      // George is a scenario name in CFP questions, regardless of case or possessive.
+      if (!opts.index && ws[i] === 'george') continue;
       if (STOP[ws[i]] || STOP[t]) continue;
       if (opts.paste && (FILLER[ws[i]] || FILLER[t])) continue;
       if (!/[a-z]/.test(t) && !opts.keepNumbers && !/^(401|403|457|529|1031|1035|2503|72|79|83|121|179|1244|6166|6013)$/.test(t)) continue;

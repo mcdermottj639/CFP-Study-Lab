@@ -134,3 +134,15 @@ test('pasteKind: a question asking for a number is "calc", a which-statement que
   const w = C.typeWeight('calc'); assert.ok(w({ type: 'mcq' }) > w({ type: 'reader' }));
   const t = C.typeWeight(); assert.ok(t({ type: 'reader' }) > t({ type: 'mcq' }));
 });
+
+test('George is never a query term in typed or pasted searches', () => {
+  const index = C.buildIndex([
+    { id: 'story', type: 'reader', title: 'George', text: 'George reads the handbook.' },
+    { id: 'bond', type: 'card', title: 'Bond duration', text: 'Duration measures price sensitivity.' },
+    ...Array.from({length: 12}, (_, i) => ({id: 'other'+i, type: 'card', title: 'Other', text: 'Estate planning'}))
+  ]);
+  for (const name of ['George', 'george', 'GEORGE', "george’s", "George's"]) {
+    assert.deepEqual(C.search(index, name + ' duration').hits.map(h => h.doc.id), ['bond']);
+    assert.deepEqual(C.keyTerms(index, name + ' duration').map(t => t.w), ['duration']);
+  }
+});

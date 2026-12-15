@@ -118,6 +118,12 @@
     if (f) f.style.display = on ? 'none' : 'block';
     if (n) n.style.display = on ? 'block' : 'none';
     if (o) o.style.display = on ? 'block' : 'none';
+    var link = document.getElementById('cfpGistLink'), id = gid();
+    if (link) {
+      link.hidden = !(on && /^[a-f0-9]+$/i.test(id));
+      if (link.hidden) link.removeAttribute('href');
+      else link.href = 'https://gist.github.com/' + id;
+    }
     status(lastSyncText());
   }
   function btn(id, label, primary, show) {
@@ -140,6 +146,7 @@
           'style="display:block;text-align:center;font-size:12px;color:#2d8a4e;text-decoration:none;margin-bottom:4px">→ Create a token on GitHub (gist scope)</a>' +
       '</div>' +
       btn('cfpGistNow', '⟳ Sync now', true, false) +
+      '<a id="cfpGistLink" hidden target="_blank" rel="noopener noreferrer" style="font:13px system-ui">Open synced Gist</a>' +
       btn('cfpGistOff', 'Disconnect', false, false);
     var stamp = inner.querySelector('div[style*="9aa3b5"]');
     inner.insertBefore(box, stamp || null);

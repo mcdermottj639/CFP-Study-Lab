@@ -182,3 +182,14 @@ test('a search inside the reader is available in the main Saved questions list',
   assert.equal(a.saved().stuckQs[0].text, i.value);
   assert.equal(a.w.localStorage.getItem(key), null);
 });
+
+test('saved history and export refresh old keyword chips without changing the original record', async () => {
+  const record = { id: 'historic', text: PASTE, ts: 12345, note: 'Review exchange rules', terms: ['george', 'recently'], top: [], opened: [] };
+  const a = await open('index.html', JSON.stringify({ stuckQs: [record] }), '#saved-questions');
+  await a.eval('CFPSearch._ready()');
+  const terms = a.$$('.cs-sqk span').map(el => el.textContent);
+  assert.ok(terms.includes('1035'));
+  assert.ok(!terms.includes('george') && !terms.includes('recently'));
+  assert.match(a.eval('CFPSearch._export()'), /Key terms: .*1035/);
+  assert.deepEqual(a.saved().stuckQs[0], record);
+});
