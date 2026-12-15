@@ -387,6 +387,20 @@
     r.ts = Date.now(); persist();
   }
 
+  // A saved question keeps its original text and timestamp. Display today's extraction
+  // for historical pastes too, even when their stored chips came from an older engine.
+  var savedTermCache = new WeakMap();
+  function savedTerms(q) {
+    if (!ix || !C.looksPasted(q.text)) return (q.terms || []).filter(function (term) {
+      return !/^george(?:['’]s)?$/i.test(term);
+    });
+    var cached = savedTermCache.get(q);
+    if (cached && cached.index === ix && cached.text === q.text) return cached.terms;
+    var terms = C.keyTerms(ix, q.text, 10).map(function (k) { return k.w; });
+    savedTermCache.set(q, { index: ix, text: q.text, terms: terms });
+    return terms;
+  }
+
   function renderSaved() {
     var list = stuck().slice().sort(function (a, b) { return b.ts - a.ts; }), h = '';
     countEl.textContent = '';
@@ -394,10 +408,11 @@
     if (!list.length) { body.innerHTML = h + '<div class="cs-empty">Type or paste a question in Search. It saves here automatically.</div>'; return; }
     h += '<div class="cs-acts"><button class="cs-btn" id="csCopy">⧉ Copy all for Claude</button><button class="cs-btn ghost" id="csDl">⬇ Download .txt</button></div>';
     h += list.map(function (q) {
+      var terms = savedTerms(q);
       return '<div class="cs-sq" data-id="' + esc(q.id) + '">' +
         '<div class="cs-loc">' + fmtDate(q.ts) + (q.course ? ' · likely ' + esc(q.course) : '') + '</div>' +
         '<div class="cs-sqt">' + esc(q.text.length > 220 ? q.text.slice(0, 220) + ' …' : q.text) + '</div>' +
-        (q.terms && q.terms.length ? '<div class="cs-sqk">' + q.terms.slice(0, 8).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+        (terms.length ? '<div class="cs-sqk">' + terms.slice(0, 8).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
         '<textarea class="cs-noteIn" rows="1" placeholder="Note — correct answer, what tripped you up…">' + esc(q.note || '') + '</textarea>' +
         '<div class="cs-sqa"><button class="cs-btn sm" data-act="search">🔍 Search again</button><button class="cs-btn sm ghost" data-act="del" aria-label="Delete">🗑</button></div></div>';
     }).join('');
@@ -422,7 +437,8 @@
       'Use: find my weak topics and write NEW original practice questions on them (don’t reuse this wording).', ''];
     list.forEach(function (q, i) {
       out.push('#' + (i + 1) + ' · ' + fmtDate(q.ts) + (q.course ? ' · likely ' + q.course : ''));
-      if (q.terms && q.terms.length) out.push('Key terms: ' + q.terms.join(', '));
+      var terms = savedTerms(q);
+      if (terms.length) out.push('Key terms: ' + terms.join(', '));
       if (q.top && q.top.length) out.push('Best matches in the app: ' + q.top.map(function (t) { return t.course + ' ' + t.title; }).join(' | '));
       if (q.opened && q.opened.length) out.push('I opened: ' + q.opened.join(' | '));
       if (q.note) out.push('My note: ' + q.note);
