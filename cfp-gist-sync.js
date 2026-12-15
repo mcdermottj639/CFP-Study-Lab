@@ -78,6 +78,7 @@
       return writeGist(merged).then(function () {
         localStorage.setItem(LS, JSON.stringify(merged));
         try { localStorage.setItem(AT, String(Date.now())); } catch (e) {}
+        window.dispatchEvent(new Event('cfp-review-change'));
         busy = false; refreshUI(); status('Synced ✓');
         return changed;
       });

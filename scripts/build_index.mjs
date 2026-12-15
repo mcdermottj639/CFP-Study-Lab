@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const SRC = process.argv[2] || 'src/study-home.src.html';
 const OUT = 'index.html';
-const APP_VERSION = 'v2.120.3';
+const APP_VERSION = 'v2.120.4';
 let html = readFileSync(SRC, 'utf8');
 
 const HEAD = `
@@ -126,6 +126,7 @@ const TOOLKIT = `
 <script src="duo.js"></script>
 <script src="study-activity.js"></script>
 <script src="cfp-search.js"></script>
+<script src="cfp-review-sync.js"></script>
 <script src="cfp-gist-sync.js"></script>
 <script>
 if('serviceWorker' in navigator){
