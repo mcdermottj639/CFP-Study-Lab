@@ -31,11 +31,11 @@
     cheat: { ic: '📄', label: 'Cheat sheet', plural: 'Cheat sheets' }
   };
   var ORDER = ['reader', 'mcq', 'card', 'calc', 'cheat'];
-  var RET = 'cfp:search-return', MAXQ = 300;
+  var RET = 'cfp:search-return';
 
   var ix = null, readersLoaded = false, readersPending = null, docsBase = null;
   var st = { q: '', paste: false, off: {}, course: 'ALL', view: 'results', cur: null, stuckId: null, last: null };
-  var modal, input, body, countEl, saveTimer;
+  var modal, input, body, countEl, saving;
 
   // ---------------------------------------------------------------- data → docs
   // CARDS/MCQ/CALCGEN/MODMETA are top-level consts in the app script (global lexical scope, not window.*)
@@ -143,16 +143,21 @@
           '<button class="cs-x" id="csClose" aria-label="Close" title="Close">✕</button>' +
         '</div>' +
         '<div class="cs-sub"><div class="cs-courses" id="csCourses"></div><span id="csCount" class="cs-count"></span>' +
-          '<button class="cs-link" id="csSavedBtn">📝 Saved</button></div>' +
+          '</div><div class="cs-actions"><button type="button" class="cs-btn sm" id="csSave">Save question</button>' +
+          '<span role="status" id="csSaveStatus"></span><button class="cs-link" id="csSavedBtn">Saved questions</button></div>' +
         '<div class="cs-body" id="csBody"></div>' +
       '</div>';
     document.body.appendChild(modal);
     input = modal.querySelector('#csInput'); body = modal.querySelector('#csBody'); countEl = modal.querySelector('#csCount');
+    saving = C.bindQuestionSave(input, modal.querySelector('#csSave'), saveQuestion, function (msg) {
+      modal.querySelector('#csSaveStatus').textContent = msg;
+      updateCount();
+    });
     modal.querySelector('#csClose').onclick = close;
-    modal.querySelector('#csClear').onclick = function () { input.value = ''; st.stuckId = null; grow(); run(); input.focus(); };
-    modal.querySelector('#csSavedBtn').onclick = function () { st.view = st.view === 'saved' ? 'results' : 'saved'; st.small = true; grow(); render(); };
+    modal.querySelector('#csClear').onclick = function () { if (!saving.commit()) return; input.value = ''; saving.changed(); st.stuckId = null; grow(); run(); input.focus(); };
+    modal.querySelector('#csSavedBtn').onclick = function () { if (!saving.commit()) return; st.view = st.view === 'saved' ? 'results' : 'saved'; st.small = true; grow(); render(); };
     var deb;
-    input.addEventListener('input', function () { grow(); clearTimeout(deb); deb = setTimeout(run, 160); });
+    input.addEventListener('input', function () { st.view = 'results'; grow(); clearTimeout(deb); deb = setTimeout(run, 160); });
     input.addEventListener('paste', function () { st.stuckId = null; setTimeout(function () { grow(); run(); }, 0); });
     // Shrink a pasted question only once the results are scrolled — never on blur/tap, which would
     // move the row under your finger between touch and click.
@@ -181,22 +186,23 @@
     if (!modal) buildModal();
     ensureIndex();
     modal.classList.add('on'); document.documentElement.classList.add('cs-open');
-    if (q != null) input.value = q;
+    if (q != null) { input.value = q; saving.changed(); }
     if (opts.course) { st.course = opts.course; renderCourses(); }
-    if (opts.stuckId) st.stuckId = opts.stuckId;
     st.view = opts.view || 'results'; grow(); run();
     if (!q && !opts.noFocus) setTimeout(function () { input.focus(); }, 60);
   }
   function close() {
-    flushSave();
+    if (!saving.commit()) return;
     modal.classList.remove('on'); document.documentElement.classList.remove('cs-open');
   }
 
   // ---------------------------------------------------------------- search
   function run() {
-    var q = input.value.trim(); st.q = q; st.paste = C.looksPasted(q);
+    var q = input.value.trim();
+    if (q !== st.q) { st.off = {}; st.stuckId = null; }
+    st.q = q; st.paste = C.looksPasted(q);
     if (st.view === 'detail') st.view = 'results';
-    if (!q || q.length < 2 || !ix) { st.last = null; render(); return; }
+    if (!q || q.length < 2 || !ix) { st.terms = []; st.last = null; render(); return; }
     var res;
     if (st.paste) {
       var kt = C.keyTerms(ix, q, 10);
@@ -204,7 +210,6 @@
       var use = kt.filter(function (k) { return !st.off[k.t]; });
       st.kind = C.pasteKind(q);
       res = C.search(ix, { terms: use }, { paste: true, typeWeight: C.typeWeight(st.kind) });
-      scheduleSave(res);
     } else {
       st.kind = null;
       res = C.search(ix, q, { typeWeight: C.typeWeight() });
@@ -218,9 +223,14 @@
     return st.last.hits.filter(function (h) { return st.course === 'ALL' || h.doc.course === st.course; });
   }
 
+  function updateCount() {
+    var n = stuck().length;
+    modal.querySelector('#csSavedBtn').textContent = 'Saved questions' + (n ? ' (' + n + ')' : '');
+  }
+
   function render() {
     if (!modal) return;
-    modal.querySelector('#csSavedBtn').textContent = '📝 Saved' + (stuck().length ? ' (' + stuck().length + ')' : '');
+    updateCount();
     modal.querySelector('#csSavedBtn').classList.toggle('on', st.view === 'saved');
     if (st.view === 'saved') return renderSaved();
     if (st.view === 'detail' && st.cur) return renderDetail(st.cur);
@@ -268,11 +278,11 @@
     if (!st.terms || !st.terms.length) return '<div class="cs-note">Couldn’t pick out terms the study material uses — try typing the key words instead.</div>';
     return '<div class="cs-keys"><div class="cs-h">Key terms <span class="cs-hint">tap to drop one</span></div>' +
       st.terms.map(function (k) { return '<button class="cs-key' + (st.off[k.t] ? ' off' : '') + '" data-t="' + esc(k.t) + '">' + esc(k.w) + '</button>'; }).join('') +
-      '<div class="cs-saved">✓ Saved to your questions' + (stuckOne(st.stuckId) && stuckOne(st.stuckId).note ? '' : ' — open 📝 Saved to add a note') + '</div></div>';
+      '</div>';
   }
   function wireChips() {
     [].slice.call(body.querySelectorAll('.cs-key')).forEach(function (b) {
-      b.onclick = function () { var t = b.getAttribute('data-t'); if (st.off[t]) delete st.off[t]; else st.off[t] = 1; run(); };
+      b.onclick = function () { var t = b.getAttribute('data-t'); if (st.off[t]) delete st.off[t]; else st.off[t] = 1; run(); saving.changed(true); };
     });
   }
   function wireRows() {
@@ -283,10 +293,10 @@
   }
 
   function openHit(x) {
+    if (!saving.commit()) return;
     noteOpened(x.doc);
     var d = x.doc, words = C.highlightWords(d.text + ' ' + d.title, Object.keys(x.hits).map(function (k) { return x.hits[k]; })).slice(0, 12);
     if (d.type === 'reader') {
-      flushSave();
       try { sessionStorage.setItem(RET, JSON.stringify({ q: st.q, course: st.course, stuckId: st.stuckId, at: Date.now() })); } catch (e) {}
       location.href = d.file + '#rs=' + [d.tab, d.title, words.join('|')].map(encodeURIComponent).join('~');
       return;
@@ -329,36 +339,49 @@
     return (s.stuckQs || []).filter(function (q) { return q && !del[q.id]; });
   }
   function stuckOne(id) { return id ? stuck().filter(function (q) { return q.id === id; })[0] : null; }
-  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-  function persist() { try { (window.save || function () {})(); } catch (e) {} }
+  function persist() { window.save(); }
 
-  var pendingRes = null;
-  function scheduleSave(res) { pendingRes = res; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 1200); }
-  function flushSave() {
-    clearTimeout(saveTimer);
-    var s = S_(); if (!s || !pendingRes || !st.paste) { pendingRes = null; return; }
-    var text = st.q.slice(0, 4000), res = pendingRes; pendingRes = null;
-    var norm = text.toLowerCase().replace(/\s+/g, ' ').trim();
-    s.stuckQs = Array.isArray(s.stuckQs) ? s.stuckQs : [];
-    var id = st.stuckId, rec = id && s.stuckQs.filter(function (q) { return q.id === id; })[0];
-    if (!rec) {
-      id = 'p' + hash(norm);
-      rec = s.stuckQs.filter(function (q) { return q.id === id; })[0];
-      if (s.stuckDel && s.stuckDel[id]) delete s.stuckDel[id];   // re-pasted after deleting → bring it back
-    }
+  function storeQuestion(text, details, ts) {
+    var s = S_(), id = C.questionId(text), rows = s.stuckQs || [];
+    // Older edits could keep the ID of the text the user originally pasted.
+    var prior = rows.find(function (q) { return q.id === id && C.questionId(q.text) === id; }) ||
+      rows.find(function (q) { return C.questionId(q.text) === id; });
+    if (prior) id = prior.id;
+    else while (rows.some(function (q) { return q.id === id; })) id += '-';
+    var row = Object.assign({ id: id, terms: [], top: [], course: '', opened: [], note: '' }, prior, details, { text: text, ts: ts });
+    var oldRows = s.stuckQs, oldDel = s.stuckDel;
+    s.stuckQs = prior ? rows.map(function (q) { return q === prior ? row : q; }) : rows.concat(row);
+    if (oldDel && oldDel[id]) { s.stuckDel = Object.assign({}, oldDel); delete s.stuckDel[id]; }
+    try { persist(); } catch (e) { s.stuckQs = oldRows; s.stuckDel = oldDel; throw e; }
+    return id;
+  }
+
+  function saveQuestion(text) {
+    if (st.q !== text) run();
+    var res = st.last || { hits: [] };
     var top = res.hits.slice(0, 3).map(function (x) { return { type: x.doc.type, course: x.doc.course, title: x.doc.title }; });
     var courses = {}; res.hits.slice(0, 8).forEach(function (x) { courses[x.doc.course] = (courses[x.doc.course] || 0) + x.score; });
     var guess = Object.keys(courses).sort(function (a, b) { return courses[b] - courses[a]; })[0] || '';
-    var now = Date.now();
-    if (!rec) { rec = { id: id, ts: now, text: text, terms: [], top: [], course: guess, opened: [], note: '' }; s.stuckQs.push(rec); }
-    rec.text = text; rec.terms = (st.terms || []).map(function (k) { return k.w; }); rec.top = top; rec.course = guess; rec.ts = now;
-    st.stuckId = rec.id;
-    if (s.stuckQs.length > MAXQ) s.stuckQs = s.stuckQs.sort(function (a, b) { return b.ts - a.ts; }).slice(0, MAXQ);
-    persist();
-    var sv = body && body.querySelector('.cs-saved'); if (sv) sv.classList.add('done');
+    st.stuckId = storeQuestion(text, { terms: (st.terms || []).map(function (k) { return k.w; }), top: top, course: guess }, Date.now());
+  }
+
+  // A reader has no live app state. Consume its durable records on return without replacing other progress.
+  var inboxPrefix = 'cfp:reader-question:';
+  function importReaderQuestions() {
+    try {
+      Object.keys(localStorage).filter(function (key) { return key.startsWith(inboxPrefix); }).forEach(function (key) {
+        var item = JSON.parse(localStorage.getItem(key));
+        if (!item || !item.text || !item.ts) return;
+        var id = C.questionId(item.text), prior = stuckOne(id), del = S_().stuckDel || {};
+        if ((del[id] || 0) < item.ts && (!prior || prior.ts < item.ts)) {
+          storeQuestion(item.text, prior ? {} : { course: item.course }, item.ts);
+        }
+        localStorage.removeItem(key);
+      });
+    } catch (e) { return; } // Keep the reader copy until the app can persist it.
   }
   function noteOpened(d) {
-    var r = stuckOne(st.stuckId); if (!r || !st.paste) return;
+    var r = stuckOne(st.stuckId); if (!r) return;
     var lab = TYPES[d.type].label + ': ' + d.course + ' ' + d.title;
     r.opened = (r.opened || []).filter(function (o) { return o !== lab; }).concat([lab]).slice(-8);
     r.ts = Date.now(); persist();
@@ -367,8 +390,8 @@
   function renderSaved() {
     var list = stuck().slice().sort(function (a, b) { return b.ts - a.ts; }), h = '';
     countEl.textContent = '';
-    h += '<div class="cs-h">Saved questions <span class="cs-hint">' + list.length + ' · every pasted question lands here</span></div>';
-    if (!list.length) { body.innerHTML = h + '<div class="cs-empty">Paste a practice question into the search box and it’s saved here with its key terms and best matches.</div>'; return; }
+    h += '<div class="cs-h">Saved questions <span class="cs-hint">' + list.length + '</span></div>';
+    if (!list.length) { body.innerHTML = h + '<div class="cs-empty">Type or paste a question in Search. It saves here automatically.</div>'; return; }
     h += '<div class="cs-acts"><button class="cs-btn" id="csCopy">⧉ Copy all for Claude</button><button class="cs-btn ghost" id="csDl">⬇ Download .txt</button></div>';
     h += list.map(function (q) {
       return '<div class="cs-sq" data-id="' + esc(q.id) + '">' +
@@ -383,12 +406,12 @@
     body.querySelector('#csDl').onclick = function () { download(exportText(list)); };
     [].slice.call(body.querySelectorAll('.cs-sq')).forEach(function (el) {
       var id = el.getAttribute('data-id'), q = stuckOne(id);
-      el.querySelector('[data-act=search]').onclick = function () { st.off = {}; st.view = 'results'; st.stuckId = id; input.value = q.text; grow(); run(); };
+      el.querySelector('[data-act=search]').onclick = function () { st.off = {}; open(q.text, { noFocus: true }); };
       el.querySelector('[data-act=del]').onclick = function () {
         var s = S_(); s.stuckDel = s.stuckDel || {}; s.stuckDel[id] = Date.now();
         s.stuckQs = (s.stuckQs || []).filter(function (x) { return x.id !== id; });
-        if (st.stuckId === id) st.stuckId = null;
-        persist(); renderSaved();
+        if (st.stuckId === id) { st.stuckId = null; modal.querySelector('#csSaveStatus').textContent = ''; }
+        persist(); updateCount(); renderSaved();
       };
       var ta = el.querySelector('.cs-noteIn'), nt;
       ta.addEventListener('input', function () { clearTimeout(nt); nt = setTimeout(function () { var r = stuckOne(id); if (r) { r.note = ta.value.slice(0, 1000); r.ts = Date.now(); persist(); } }, 500); });
@@ -448,7 +471,20 @@
 
   // ---------------------------------------------------------------- boot
   function boot() {
+    importReaderQuestions();
+    window.addEventListener('pageshow', importReaderQuestions);
+    window.addEventListener('storage', function (e) {
+      if (e.key && e.key.startsWith(inboxPrefix) && e.newValue) {
+        importReaderQuestions();
+        if (modal) { updateCount(); if (st.view === 'saved') renderSaved(); }
+      }
+    });
     mountBar();
+    if (location.hash === '#saved-questions') {
+      sessionStorage.removeItem(RET);
+      history.replaceState(null, '', location.pathname + location.search);
+      open('', { view: 'saved', noFocus: true }); return;
+    }
     // Coming back from a reader result → reopen the same results.
     try {
       var r = JSON.parse(sessionStorage.getItem(RET) || 'null');
@@ -460,6 +496,6 @@
     var m = /^#search=(.*)$/.exec(location.hash || '');
     if (m) { var q = ''; try { q = decodeURIComponent(m[1]); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); open(q, { noFocus: true }); }
   }
-  window.CFPSearch = { open: open, close: close, _state: st, _index: function () { ensureIndex(); return ix; }, _ready: function () { return loadReaders(); }, _flush: flushSave, _export: function () { return exportText(stuck()); } };
+  window.CFPSearch = { open: open, close: close, _state: st, _index: function () { ensureIndex(); return ix; }, _ready: function () { return loadReaders(); }, _flush: function () { saving.commit(); }, _export: function () { return exportText(stuck()); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

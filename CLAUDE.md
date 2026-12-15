@@ -109,6 +109,9 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.120.2 — save every search
+Both the app and the interactive readers autosave typed and pasted searches and offer **Save question** and **Saved questions**. Paste, Enter, leaving search, opening a result or the saved list, and backgrounding flush pending text. Typing also saves after a 1.2-second pause. Normalized text identifies the record; a different search keeps its own entry. Save feedback follows a successful local write. Reader pages write a per-question localStorage inbox entry that the app imports into its existing saved-question history. The former 300-row and 4,000-character limits no longer discard history. Gist sync and export use the existing format.
+
 ### v2.120.1 — search lab shipped (nights 1–3)
 Jack, Dec 13 2026: "Ship the CFP improvements" (the nightly search lab's changes on `lab/search`, merged by PR).
 - **Paste-mode title boost 0.5** (was 2.2; typed searches unchanged): one general pasted word in a title no longer

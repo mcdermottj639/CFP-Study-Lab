@@ -108,9 +108,9 @@ test('pasted question: key-term chips, saved once to S.stuckQs (no duplicates), 
   assert.match(ex, /Key terms: .*1035/); assert.match(ex, /My note: Answer B/); assert.ok(ex.includes(PASTE));
   a.$('[data-act=del]').click();
   s = a.saved(); assert.equal(s.stuckQs.length, 0); assert.ok(s.stuckDel[q.id] > 0);
-  // a short typed search is never saved
-  a.$('#csSavedBtn').click(); await type(a, 'duration'); a.eval('CFPSearch._flush()');
-  assert.equal(a.saved().stuckQs.length, 0);
+  // Short typed searches use the same saved history.
+  a.$('#csSavedBtn').click(); await type(a, 'duration'); a.$('#csSave').click();
+  assert.deepEqual(a.saved().stuckQs.map(q => q.text), ['duration']);
   assert.deepEqual(a.errors, []);
 });
 
@@ -151,4 +151,34 @@ test('#search= hash (from a reader’s "Search all courses") opens the app searc
   await wait(300);
   assert.ok(a.$('#csModal.on')); assert.equal(a.$('#csInput').value, 'duration convexity');
   assert.equal(a.w.location.hash, '');
+});
+
+test('short searches autosave, immediate close commits the latest input, and reload preserves both', async () => {
+  const a = await open();
+  a.$('#csBar').click();
+  await type(a, 'What is DV01?');
+  await wait(1250);
+  assert.equal(a.$('#csSaveStatus').textContent, 'Saved');
+  const i = a.$('#csInput');
+  i.value = 'No matching result xyzzy?';
+  i.dispatchEvent(new a.w.Event('input'));
+  a.$('#csClose').click();
+  const b = await open('index.html', JSON.stringify(a.saved()), '#saved-questions');
+  assert.deepEqual(b.$$('.cs-sqt').map(el => el.textContent), ['No matching result xyzzy?', 'What is DV01?']);
+});
+
+test('a search inside the reader is available in the main Saved questions list', async () => {
+  const r = await open('apps/fp512-reading.html');
+  r.$('#rsFab').click();
+  const i = r.$('#rsInput');
+  i.value = 'What is an annuity?';
+  i.dispatchEvent(new r.w.Event('input'));
+  r.$('#rsClose').click();
+  const key = Object.keys(r.w.localStorage).find(k => k.startsWith('cfp:reader-question:'));
+  assert.ok(key);
+  const a = await open();
+  a.w.localStorage.setItem(key, r.w.localStorage.getItem(key));
+  a.w.dispatchEvent(new a.w.Event('pageshow'));
+  assert.equal(a.saved().stuckQs[0].text, i.value);
+  assert.equal(a.w.localStorage.getItem(key), null);
 });

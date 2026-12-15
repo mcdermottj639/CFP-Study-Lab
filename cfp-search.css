@@ -47,8 +47,10 @@ html[data-theme="dark"] #csModal mark{background:#6b5520;color:#fff}
 .cs-keys{margin-bottom:4px}
 .cs-key{border:2px solid var(--brand,#d0613a);background:var(--brand,#d0613a);color:#fff;border-radius:999px;padding:0 11px;min-height:40px;margin:0 6px 6px 0;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .cs-key.off{background:transparent;color:var(--muted,#8a7c6b);border-color:var(--rule,#d9c9ae);text-decoration:line-through}
-.cs-saved{font-size:12.5px;color:var(--muted,#8a7c6b);margin:2px 2px 0}
-.cs-saved.done{color:var(--good,#3f9d6b)}
+.cs-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 10px;border-bottom:1px solid var(--rule,#d9c9ae)}
+.cs-actions .cs-link{margin-left:auto}
+.cs-actions button:disabled{opacity:.55}
+#csSaveStatus{font-size:13px}
 .cs-note{font-size:13px;color:var(--muted,#8a7c6b);margin:6px 2px}
 .cs-empty{padding:18px 6px;color:var(--muted,#8a7c6b);font-size:14px;line-height:1.5}
 .cs-empty b{color:var(--ink,#2a211a)}

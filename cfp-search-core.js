@@ -374,7 +374,52 @@
     return Object.keys(marks);
   }
 
-  return { plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
+  // Both search boxes commit the user's current text independently of ranking or result count.
+  function bindQuestionSave(input, button, write, feedback) {
+    var timer, dirty = false;
+    function commit() {
+      clearTimeout(timer);
+      var text = input.value.trim();
+      if (!text || !dirty) return true;
+      try {
+        write(text);
+        dirty = false;
+        feedback('Saved');
+        return true;
+      } catch (e) {
+        feedback('Couldn’t save on this device. Tap Save question to retry.');
+        return false;
+      }
+    }
+    function changed(immediate) {
+      clearTimeout(timer);
+      dirty = !!input.value.trim();
+      button.disabled = !dirty;
+      feedback('');
+      if (dirty) {
+        if (immediate) commit();
+        else timer = setTimeout(commit, 1200);
+      }
+    }
+    input.addEventListener('beforeinput', function () {
+      if (input.value && input.selectionStart === 0 && input.selectionEnd === input.value.length) commit();
+    });
+    input.addEventListener('input', function (e) { changed(e.inputType === 'insertFromPaste'); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) commit(); });
+    button.onclick = function () { dirty = true; commit(); };
+    window.addEventListener('pagehide', commit);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) commit(); });
+    button.disabled = true;
+    return { commit: commit, changed: changed };
+  }
+
+  function questionId(text) {
+    var norm = text.toLowerCase().replace(/\s+/g, ' ').trim(), h = 2166136261;
+    for (var i = 0; i < norm.length; i++) { h ^= norm.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 'p' + (h >>> 0).toString(36);
+  }
+
+  return { bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
     keyTerms: keyTerms, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });
