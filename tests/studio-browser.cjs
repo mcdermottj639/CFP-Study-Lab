@@ -555,3 +555,66 @@ check('Library • named study modes open the right filters and never start an e
   });
   assert.equal(await page.evaluate(() => S.attempts.length), 0);
 });
+
+check('Library • Flashcards setup clears the phone status area and bottom tabs', async ({ page, app, context }) => {
+  const cdp = await context.newCDPSession(page);
+  const failures = [];
+  for (const [width, height, top, bottom] of [[390, 844, 47, 34], [320, 620, 20, 21]]) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+    if (page.url() === 'about:blank') await studio(page, app);
+    await click(app, 'Library and settings');
+    await click(app.locator('#menu'), 'Flashcards');
+    await wait(page.locator('#studySetup'));
+    const errors = await page.evaluate(async inset => {
+      await document.fonts.ready;
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const issues = [];
+      if (box('#appHeader h1').top < inset) issues.push('title under status bar');
+      if (box('#csBar').top < box('#cfpTkBtn').bottom) issues.push('tools over Search');
+      const tabs = box('#tabs');
+      for (const el of document.querySelectorAll('#studySetup select, #startBtn')) {
+        const r = el.getBoundingClientRect();
+        if (r.height < 44 || r.bottom > tabs.top || r.left < 0 || r.right > innerWidth ||
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== el) issues.push(el.id + ' unreachable');
+      }
+      return issues;
+    }, top);
+    failures.push(...errors.map(e => width + ' ' + e));
+    await page.locator('#studyModuleNum').selectOption('4');
+    await page.locator('#startBtn').tap();
+    await wait(page.locator('#flashface'));
+    assert.match(await page.locator('#studyBarLabel').innerText(), /Module 4/);
+    assert.ok(await page.evaluate(() =>
+      document.querySelector('#studyArea .card').getBoundingClientRect().top >=
+      document.querySelector('#studyBar').getBoundingClientRect().bottom
+    ), 'Filters must not cover the first card');
+    await page.locator('#studyOpen').tap();
+    await wait(app.locator('.hero'));
+  }
+  assert.deepEqual(failures, []);
+  assert.equal(await page.evaluate(() => S.attempts.length), 0);
+});
+
+check('Book • Flashcards search sits beside the status strip within the right page', async ({ page, app, context }) => {
+  await page.setViewportSize({ width: 951, height: 676 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 104, bottom: 34 } });
+  await studio(page, app, '?duo=book');
+  await pose(page, app, 'book');
+  await click(app, 'Library and settings');
+  await click(app.locator('#menu'), 'Flashcards');
+  await wait(page.locator('#studySetup'));
+  const search = await page.locator('#csBar').boundingBox();
+  assert.ok(search.y < 158 && search.x > 475 && search.x + search.width <= 951 - 104);
+  await page.locator('#csBar').tap();
+  await wait(page.locator('#csModal.on'));
+  await page.locator('#csClose').tap();
+  await wait(page.locator('#studySetup'));
+  assert.equal(await page.locator('#studyMode').inputValue(), 'flash');
+  await page.locator('#duoBtn').tap();
+  await page.waitForFunction(() => !document.documentElement.dataset.duoPose);
+  await wait(page.locator('#appHeader + #csBar'));
+  await page.locator('#csBar').tap();
+  await wait(page.locator('#csModal.on'));
+});

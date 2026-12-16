@@ -495,7 +495,6 @@
         if (modal) { updateCount(); if (st.view === 'saved') renderSaved(); }
       }
     });
-    mountBar();
     if (location.hash === '#saved-questions') {
       sessionStorage.removeItem(RET);
       history.replaceState(null, '', location.pathname + location.search);
@@ -513,5 +512,9 @@
     if (m) { var q = ''; try { q = decodeURIComponent(m[1]); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); open(q, { noFocus: true }); }
   }
   window.CFPSearch = { open: open, close: close, _state: st, _index: function () { ensureIndex(); return ix; }, _ready: function () { return loadReaders(); }, _flush: function () { saving.commit(); }, _export: function () { return exportText(stuck()); } };
+  // This script follows the header in index.html. Mount its sibling before
+  // Duo moves the header at DOMContentLoaded, or a cold Book launch leaves
+  // Search in the temporary left pane when the reader returns to one page.
+  mountBar();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

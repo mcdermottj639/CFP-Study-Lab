@@ -40,6 +40,10 @@ body h3 { font-size:18px; line-height:1.35 }
 body .kpi { font-size:30px }
 body .sub { font-weight:700; letter-spacing:.09em }
 #appHeader { gap:10px; padding:6px max(48px,env(safe-area-inset-right)) 6px 0 }
+/* Native pages sit outside the inset-aware Studio dialog. Starting practice
+   hides the heading, so reserve the same space above the sticky Filters bar. */
+html:not([data-duo-pose]) #appHeader,
+html:not([data-duo-pose]) body.study-focus .wrap { padding-top:max(6px,env(safe-area-inset-top)) }
 #appHeader .center { min-width:0 }
 #appHeader h1 { margin:0; line-height:1.15 }
 #csBar { border:1px solid var(--line); background:var(--soft); margin-block:8px; min-height:44px }
@@ -120,6 +124,10 @@ html:root:is(.duo-big,[data-duo-pose]) body > #duoBtn {
 }
 html:not([data-duo-pose]) .wrap > section { scroll-margin-top:210px }
 html.pf-side-status:not([data-duo-pose]) #csBar { width:calc(100% - var(--duo-r)) }
+/* On Book's practice setup, Search and the heading each clear the side strip.
+   The generic right-page float would push both below an empty 150px band. */
+html.pf-side-status[data-duo-pose="book"] .wrap:has(> #study:not(.hidden)) #csBar { width:calc(100% - var(--duo-r)) }
+html.pf-side-status[data-duo-pose="book"] body:not(.study-focus) .wrap:has(> #study:not(.hidden))::before { display:none }
 html.pf-side-status:not([data-duo-pose]) #cfpTkModal { padding-right:calc(var(--duo-r) + 8px)!important }
 html.pf-side-status:not([data-duo-pose]) #csModal :is(.cs-sub,.cs-actions) { padding-right:calc(var(--duo-r) + 8px) }
 #csModal :is(.cs-link,.cs-chip,#csSave) { min-height:44px }
@@ -182,6 +190,15 @@ html:root[data-duo-pose="seated"] body > #tabs { padding:5px 6px max(6px,env(saf
 #studySetup .activityNote { font-size:15px; line-height:1.45; color:var(--muted); margin:0 }
 #studySetup #startBtn { justify-content:center; width:100%; min-height:46px; font-size:16px }
 @container (max-width:335px) {
+  /* Pair Course and Module. Long card and exam filters keep their full row. */
+  #studySetup h2 { margin-bottom:8px }
+  #studySetup > .flex { gap:10px }
+  #studySetup .activityFields { gap:8px }
+  #studySetup label:not([hidden]) { gap:3px; line-height:1.35 }
+  #studySetup label:is([for="studySession"],[for="studyTier"]) { grid-column:1 / -1 }
+  #studySetup :is(#studyModule,#studyModuleNum) { padding-inline:6px 0 }
+}
+@container (max-width:249px) {
   #studySetup .activityFields { grid-template-columns:minmax(0,1fr) }
 }
 html.pf-side-status[data-duo-pose="book"] #studySetup h2,
