@@ -17,11 +17,11 @@ Context for future sessions. Read this before changing anything.
 ## What this is
 An installable, **fully offline** Progressive Web App (PWA) to study for the
 CFP® exam, deployed on GitHub Pages. One single app — no separate sub-apps in
-the UI — plus two long-form **Interactive Readers** reachable from the Modules tab.
+the UI — plus three long-form **Interactive Readers** reachable from the Modules tab.
 
 - **Live URL:** https://mcdermottj639.github.io/CFP-Study-Lab/
 - **Repo:** `mcdermottj639/CFP-Study-Lab` (public — required for free GitHub Pages)
-- **Working branch for the coach release:** `codex/cfp-learning-coach-20261013`. Deploys happen from `main`.
+- **Releases** go through review and deploy from `main`.
 - The app is **standalone/offline**: no external CDNs, no analytics, no backend.
   Progress is saved per-device in `localStorage` key `cfpStudyHome.v1`.
 
@@ -108,6 +108,15 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `normalize`/`merge` carry `parked` only when present (merge(x,x) stays idempotent). Regression test in
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
+
+### v2.121.0 — Studio and the course library
+
+- The installed app still starts at `index.html`. The generated page loads `study-shell.css` before Duo and loads `study-metrics.js` and `study-shell.js` after the original engine. Use the same two-step rebuild described below. The Study Lab overlay is a same-origin modal containing `study-studio.html`, which has its own UI without any copy of the course engine. A missing child or unsupported modal falls back to the course app.
+- Fresh entry opens Today, unless an active guided session or an in-progress exercise resumes. A specific module, reader, search, coach or Studio deep link wins. `#studio/lesson`, `#studio/quiz`, `#studio/lab`, `#studio/clients`, `#studio/map` and `#studio/progress` go to Studio. `#dash` opens the course plan. Library opens native tools. Studio in that navigation returns to the mounted view. Keep controls reachable when the center fold changes and when the status strip is on the right.
+- `StudyMetrics.snapshot()` reads the existing coach, schedule, course, official attempts and content domains. It returns counts, status and identifiers, excluding saved question text. Use the existing engine for scoring, coach and reader links via `StudyMetrics.action`. The first/later graph groups FP513 non-card keyed attempts by local week. It counts the first answer for each question, then the first retry on each subsequent day. This descriptive trend is distinct from the original retained-objective count. Studio activity never increments course minutes while a native question is obscured. Active media keeps its usual behavior.
+- `study-home.js` renders Today and Progress. `study-data.js` holds 48 original, supplementary objective checks with source URLs, an original illustration and the roadmap. `study-studio.js` covers exercises, diagnostic calculation examples, client practice and simulations. No private data belongs in these files. `study-fonts.css` contains local font data and OFL notices. All dependencies are precached. Authenticated reads bypass the worker cache.
+- `study-session.js` stores extra activity on the device. `cfp:studio:v1` contains the current exercise, draft and inputs, `cfp:studio:stars:v1` contains starred exercise IDs, and `cfp:studio:journal:v1` contains response IDs, choices, confidence and times. These are not part of `cfpStudyHome.v1`, cloud sync, course reset, Friday review, official scores or scheduling. Use only fictional information when practicing client explanations. Search on the full library still uses the original save, matching and review paths.
+- Release checks include `node --test tests/*.test.cjs`, the existing `tests/duo-browser.cjs` and `tests/studio-browser.cjs`. The latter uses an isolated browser, synthetic records, an ephemeral local HTTP server and the actual service worker. Set PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE when installed externally. Verify cold starts, native links, session recovery, offline reload and single-writer reconnect. Check a physical foldable separately. Multi-device reconciliation is a separate project. No change to Gist, private review or their merge semantics in this release.
 
 ### v2.120.4 — private saved-search review
 The enrolled app sends saved question text, keywords, top match labels, record IDs/timestamps and deletions to the private `cfp_review.saved_questions` table. The source is local saved progress. `cfp-review-sync.js` backfills on launch and retries offline work on reconnect, with per-record acknowledgements. The browser has write-only access through `public.cfp_submit_review`. A domain-specific device credential is derived locally from the enrolled private sync ID. Keep the sync ID, credential and question text out of the repository. The schema is in `sql/cfp-review.sql`. The Friday review uses the Supabase administrative connector for reads.
@@ -1613,7 +1622,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.120.1`) on every shippable change so installed apps auto-update
+  (current: `v2.121.0`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.
