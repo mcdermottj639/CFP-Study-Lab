@@ -559,13 +559,20 @@ check('Library • named study modes open the right filters and never start an e
 check('Library • Flashcards setup clears the phone status area and bottom tabs', async ({ page, app, context }) => {
   const cdp = await context.newCDPSession(page);
   const failures = [];
-  for (const [width, height, top, bottom] of [[390, 844, 47, 34], [320, 620, 20, 21]]) {
+  for (const [width, height, top, bottom, dated] of [
+    [390, 844, 47, 34], [320, 620, 20, 21], [320, 620, 20, 21, true], [320, 568, 20, 0, true]
+  ]) {
     await page.setViewportSize({ width, height });
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
     if (page.url() === 'about:blank') await studio(page, app);
+    if (dated) await page.evaluate(() => {
+      S.examDate = (new Date().getFullYear() + 1) + '-09-16';
+      renderDash();
+    });
     await click(app, 'Library and settings');
     await click(app.locator('#menu'), 'Flashcards');
     await wait(page.locator('#studySetup'));
+    if (dated) await wait(page.locator('#countDays'));
     const errors = await page.evaluate(async inset => {
       await document.fonts.ready;
       const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -580,7 +587,7 @@ check('Library • Flashcards setup clears the phone status area and bottom tabs
       }
       return issues;
     }, top);
-    failures.push(...errors.map(e => width + ' ' + e));
+    failures.push(...errors.map(e => width + '×' + height + (dated ? ' with countdown ' : ' ') + e));
     await page.locator('#studyModuleNum').selectOption('4');
     await page.locator('#startBtn').tap();
     await wait(page.locator('#flashface'));
@@ -594,6 +601,20 @@ check('Library • Flashcards setup clears the phone status area and bottom tabs
   }
   assert.deepEqual(failures, []);
   assert.equal(await page.evaluate(() => S.attempts.length), 0);
+});
+
+check('Seated • Flashcards Start clears the bottom tabs without scrolling', async ({ page, app, context }) => {
+  await page.setViewportSize({ width: 676, height: 951 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 88, bottom: 34 } });
+  await studio(page, app, '?duo=seated');
+  await pose(page, app, 'seated');
+  await click(app, 'Library and settings');
+  await click(app.locator('#menu'), 'Flashcards');
+  await wait(page.locator('#studySetup'));
+  const start = await page.locator('#startBtn').boundingBox();
+  const tabs = await page.locator('#tabs').boundingBox();
+  assert.ok(start.height >= 44 && start.y + start.height <= tabs.y);
 });
 
 check('Book • Flashcards search sits beside the status strip within the right page', async ({ page, app, context }) => {
@@ -615,6 +636,27 @@ check('Book • Flashcards search sits beside the status strip within the right 
   await page.locator('#duoBtn').tap();
   await page.waitForFunction(() => !document.documentElement.dataset.duoPose);
   await wait(page.locator('#appHeader + #csBar'));
+  await page.locator('#csBar').tap();
+  await wait(page.locator('#csModal.on'));
+});
+
+check('Book • reopening Filters uses the left page for the title and Search', async ({ page, app, context }) => {
+  await page.setViewportSize({ width: 720, height: 675 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 88, bottom: 34 } });
+  await studio(page, app, '?duo=book');
+  await pose(page, app, 'book');
+  await click(app, 'Library and settings');
+  await click(app.locator('#menu'), 'Flashcards');
+  await page.locator('#startBtn').tap();
+  await wait(page.locator('body.duo-spread #flashface'));
+  await page.locator('#studyBar button').tap();
+  await wait(page.locator('#studySetup'));
+  for (const selector of ['#appHeader h1', '#csBar .cs-ph']) {
+    const el = page.locator(selector);
+    const box = await el.boundingBox();
+    assert.ok(box.x + box.width <= 360 && await el.evaluate(e => e.scrollWidth <= e.clientWidth), selector);
+  }
   await page.locator('#csBar').tap();
   await wait(page.locator('#csModal.on'));
 });

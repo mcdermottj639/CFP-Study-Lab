@@ -114,7 +114,8 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
 - The native course pages are outside the Studio dialog. On a single screen, the header clears the top inset and the study wrapper takes over when starting an activity hides that header. Keep the first card below the sticky Filters bar.
 - On narrow practice forms, Course and Module share one row if they fit. Which cards and Exam priority keep full rows. In Book with a side status strip, Search and the setup heading reserve their own horizontal space, so this setup skips the generic right-page float. Studio, scoring, progress and native selectors are unchanged.
 - Keep `cfp-search.js` after the header markup. It mounts the Search button before Duo moves the header at DOMContentLoaded. Otherwise a cold Book launch can leave Search inside the hidden left page when switching to one page.
-- The Studio browser suite covers Library → Flashcards, selecting a module, the first card and return at 320 × 620 and 390 × 844 with insets, plus reopening Search after Book → Single page. These are Chromium layout checks. Verify on physical devices separately.
+- On narrow phones, a saved exam date keeps the countdown beside the title. Short phones and the Seated lower pane use smaller gaps around full-height touch controls. Reopening Filters during a Book spread puts setup on the left, so its title and Search use the full page width.
+- The Studio browser suite covers Library → Flashcards, selecting a module, the first card and return at 320 × 568, 320 × 620 and 390 × 844 with insets. It checks the countdown, Seated Start button, Book Filters and reopening Search after Book → Single page. These are Chromium layout checks. Verify on physical devices separately.
 
 ### v2.121.1 — phone navigation and study access
 

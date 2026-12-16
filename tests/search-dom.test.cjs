@@ -134,7 +134,9 @@ test('sync merge: saved questions union by id (newer wins), deletes stick, merge
 test('reader deep link opens the section, highlights the words and offers ◀ Results; in-reader search is word-order tolerant', async () => {
   const hash = '#rs=' + ['annuities', 'Payout Options & Taxation', '1035|basis'].map(encodeURIComponent).join('~');
   const r = await open('apps/fp512-reading.html', null, hash);
-  await wait(400);
+  // The highlight runs on a separate timer after indexing and opening the tab.
+  // Wait for that result even when other suites are busy building the readers.
+  for (let n = 0; n < 100 && !r.$('mark.rs-hi'); n++) await wait(20);
   assert.ok(r.$('#rsBack')); assert.ok(r.$$('mark.rs-hi').length > 0);
   assert.ok(r.$('.tab-btn.active').getAttribute('data-tab') === 'annuities');
   assert.equal(r.w.location.hash, '');

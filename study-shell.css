@@ -126,8 +126,10 @@ html:not([data-duo-pose]) .wrap > section { scroll-margin-top:210px }
 html.pf-side-status:not([data-duo-pose]) #csBar { width:calc(100% - var(--duo-r)) }
 /* On Book's practice setup, Search and the heading each clear the side strip.
    The generic right-page float would push both below an empty 150px band. */
-html.pf-side-status[data-duo-pose="book"] .wrap:has(> #study:not(.hidden)) #csBar { width:calc(100% - var(--duo-r)) }
+html.pf-side-status[data-duo-pose="book"] body:not(.duo-spread) .wrap:has(> #study:not(.hidden)) #csBar { width:calc(100% - var(--duo-r)) }
 html.pf-side-status[data-duo-pose="book"] body:not(.study-focus) .wrap:has(> #study:not(.hidden))::before { display:none }
+/* Reopening Filters in a spread puts the setup on the left, away from the tools. */
+html[data-duo-pose="book"] body.duo-spread .wrap:has(> #study:not(.hidden)) #appHeader { padding-right:0 }
 html.pf-side-status:not([data-duo-pose]) #cfpTkModal { padding-right:calc(var(--duo-r) + 8px)!important }
 html.pf-side-status:not([data-duo-pose]) #csModal :is(.cs-sub,.cs-actions) { padding-right:calc(var(--duo-r) + 8px) }
 #csModal :is(.cs-link,.cs-chip,#csSave) { min-height:44px }
@@ -200,6 +202,30 @@ html:root[data-duo-pose="seated"] body > #tabs { padding:5px 6px max(6px,env(saf
 }
 @container (max-width:249px) {
   #studySetup .activityFields { grid-template-columns:minmax(0,1fr) }
+}
+/* A saved exam date adds the countdown. Keep it beside the title so Start
+   stays above the phone tabs. The Study dialog and Duo headers are separate. */
+@media (max-width:359px) {
+  html:not([data-duo-pose]) .wrap:has(> #study:not(.hidden)) #appHeader { flex-wrap:nowrap; gap:6px }
+  html:not([data-duo-pose]) .wrap:has(> #study:not(.hidden)) #appHeader .center { flex:0 0 74px }
+  html:not([data-duo-pose]) .wrap:has(> #study:not(.hidden)) #countDays { font-size:21px }
+  html:not([data-duo-pose]) .wrap:has(> #study:not(.hidden)) #appHeader .center .sub { font-size:12px; line-height:1.15; text-wrap:balance }
+}
+/* Tighten only the gaps on short phones and in the seated lower pane.
+   All controls retain their full touch height. */
+@media (max-width:410px) and (max-height:619px) {
+  html:not([data-duo-pose]) #studySetup { padding-block:8px }
+  html:not([data-duo-pose]) #studySetup h2 { margin-bottom:4px }
+  html:not([data-duo-pose]) #studySetup > .flex { gap:6px }
+  html:not([data-duo-pose]) #studySetup .activityFields { row-gap:4px }
+  html:not([data-duo-pose]) .wrap:has(> #study:not(.hidden)) #csBar { margin-block:4px }
+}
+@media (max-height:1040px) {
+  html[data-duo-pose="seated"] #studySetup { padding-block:8px }
+  html[data-duo-pose="seated"] #studySetup h2 { margin-bottom:4px }
+  html[data-duo-pose="seated"] #studySetup > .flex { gap:6px }
+  html[data-duo-pose="seated"] #studySetup .activityFields { row-gap:4px }
+  html[data-duo-pose="seated"] .wrap:has(> #study:not(.hidden)) #csBar { margin-block:4px }
 }
 html.pf-side-status[data-duo-pose="book"] #studySetup h2,
 html.pf-side-status[data-duo-pose="book"] #studySetup label:first-child,
