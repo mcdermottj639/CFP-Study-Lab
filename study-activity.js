@@ -8,6 +8,8 @@
   function studying(){
     if(document.visibilityState==='hidden')return false;
     if(isReader)return true;
+    // A parked course behind Studio is not visible study. Count live media as usual.
+    if(window.StudyShell && window.StudyShell.isOpen())return mediaPlaying();
     return visible(document.getElementById('coach'))&&typeof S!=='undefined'&&S.coach&&S.coach.active || visible(document.getElementById('study'))&&document.getElementById('studyArea').textContent.trim().length>0 || mediaPlaying();
   }
   function mediaPlaying(){return Array.from(document.querySelectorAll('audio,video')).some(function(m){return !m.paused&&!m.ended;}) || !!(window.speechSynthesis&&speechSynthesis.speaking&&!speechSynthesis.paused);}

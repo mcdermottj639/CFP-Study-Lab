@@ -1,14 +1,14 @@
 {
-  "name": "CFP Study Home \u2014 CFP\u00ae Exam Prep",
+  "name": "CFP Study Lab \u2014 CFP\u00ae Exam Prep",
   "short_name": "CFP Study",
-  "description": "All-in-one CFP\u00ae exam prep: flashcards, quizzes, exam & mock simulators, calculator drills, scenarios, analytics and progress tracking for FP511 & FP512. Works offline.",
+  "description": "All-in-one CFP\u00ae exam prep: flashcards, quizzes, exam & mock simulators, calculator drills, scenarios, analytics and progress tracking for FP511, FP512 & FP513. Works offline.",
   "id": "/",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4ecdf",
-  "theme_color": "#d0613a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": [
     "education",
     "productivity"

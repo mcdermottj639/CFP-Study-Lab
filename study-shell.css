@@ -1,0 +1,112 @@
+/* Shared chrome for the study surface and the course library. Duo still owns
+   the native viewport, tab placement, reader and question spread rules. */
+html:root {
+  --ink:#102442; --muted:#536783; --brand:#264fd6; --brand2:#007d74;
+  --line:#dfe6f0; --rule:#dfe6f0; --bg:#fff; --card:#fff; --rad:14px;
+  --grad:linear-gradient(128deg,#2146bf,#335fe6);
+  --soft:#f6f8fb; --tint:#edf3ff; --strong:#2853dc;
+  --good:#007d74; --bad:#a1471f; --warn:#a05c10;
+  --serif:"Fraunces",Georgia,serif;
+  --display:"Space Grotesk",system-ui,sans-serif;
+  --shadow:0 4px 16px #0c244506;
+}
+html:root[data-theme="dark"] {
+  --ink:#f0f5ff; --muted:#b5c3d9; --brand:#9dbbff; --brand2:#71e1c8;
+  --line:#2c405e; --rule:#2c405e; --bg:#0b172b; --card:#11203a;
+  --soft:#16233a; --tint:#223865; --strong:#325bd7;
+  --good:#71e1c8; --bad:#ffb387; --warn:#ffc37a;
+  --shadow:none;
+}
+html.study-open, html.study-open body { overflow:hidden !important; overscroll-behavior:none }
+#studySurface {
+  position:fixed; inset:0; margin:0; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
+    env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  width:100%; height:100%; height:100dvh; max-width:none; max-height:none;
+  border:none; overflow:hidden; z-index:200000; background:var(--bg); color:var(--ink);
+}
+#studySurface:not([open]), #studySurface:not(.studio-loading) #studyWait { display:none }
+html.pf-side-status #studySurface { padding-right:0 }
+#studySurface::backdrop { background:var(--bg) }
+#studyStudio { display:block; width:100%; height:100%; border:none; background:var(--bg) }
+.studio-loading #studyStudio { visibility:hidden }
+#studyWait { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
+  gap:18px; font:700 26px/1.1 var(--display); letter-spacing:-.04em }
+#studyWait button { min-height:44px; color:var(--brand); border:0; border-radius:10px;
+  background:var(--tint); font:700 14px "DM Sans",sans-serif; cursor:pointer }
+body { font-family:"DM Sans",system-ui,sans-serif; font-variant-numeric:tabular-nums }
+body h1, body h2, body h3, body .kpi { font:700 22px/1.2 var(--display); letter-spacing:-.035em }
+body h1 { font-size:clamp(24px,4vw,32px); letter-spacing:-.05em }
+body h3 { font-size:18px; line-height:1.35 }
+body .kpi { font-size:30px }
+body .sub { font-weight:700; letter-spacing:.09em }
+#appHeader { gap:10px; padding:6px max(48px,env(safe-area-inset-right)) 6px 0 }
+#appHeader .center { min-width:0 }
+#appHeader h1 { margin:0; line-height:1.15 }
+#csBar { border:1px solid var(--line); background:var(--soft); margin-block:8px; min-height:44px }
+body .card, body .modrow, body .flash, body .opt, body .modchip, body #studyBar { border-width:1px }
+body .card, body .modrow, body .flash, body .opt { border-radius:16px; box-shadow:var(--shadow) }
+body .bar { border:none; height:7px; border-radius:9px; background:var(--line) }
+body .bar > i { border-radius:inherit }
+body button, body input, body textarea, body select { font-family:inherit }
+body .btn, body .tag, body .tts-btn, body .flashseg, body input, body select, body textarea {
+  border-width:1px; border-radius:11px;
+}
+body .btn, body .tts-btn, body .opt, body .modchip, body select, body input:not([type=checkbox],[type=radio]) { min-height:44px }
+body .btn:not(.gray):not(.ghost), body .cs-btn:not(.ghost), body .cs-chip.on, body .cs-key:not(.off),
+body .flashseg button.on, body .modchip.on { background:var(--strong); border-color:var(--strong); color:#fff }
+body .opt { padding:14px 16px; text-align:left }
+body .opt:hover { background:var(--tint) }
+body .opt.correct { background:#e0f7f1; border-color:#007d74 }
+body .opt.wrong { background:#fff0e4; border-color:#a1471f }
+body .expl, body .casebox, body .whynot li { text-align:start }
+body .coach { --cgreen:#23499f; --csoft:var(--tint); --cline:var(--line) }
+body .coach .c-hero { background:linear-gradient(130deg,#102759,#23499f); color:#fff }
+body .coach .c-hero .c-btn.primary { background:#fff; color:#102759; border-color:#fff }
+body .coach .c-hero .c-muted { color:#dce8ff }
+body .coach .c-hero .c-btn:not(.primary) { color:var(--ink) }
+body .coach .c-progress i { background:#007d74 }
+html[data-theme="dark"] body :is(input,textarea,select) { background:var(--soft)!important; color:var(--ink)!important; border-color:var(--line)!important }
+html[data-theme="dark"] body .flash, html[data-theme="dark"] body .opt { background:var(--card) }
+html[data-theme="dark"] body .flashseg, html[data-theme="dark"] body .opt:hover { background:var(--tint) }
+html[data-theme="dark"] body .coach { --cgreen:#3156c2; --csoft:var(--tint) }
+html[data-theme="dark"] body [style*="#f4ecdf"], html[data-theme="dark"] body [style*="#f4f7ff"] { background:var(--soft)!important }
+#cfpTkBtn { background:var(--strong)!important; width:40px!important; height:40px!important; right:max(6px,env(safe-area-inset-right))!important; top:max(6px,env(safe-area-inset-top))!important }
+html.pf-side-status #cfpTkBtn { right:calc(6px + var(--duo-r))!important }
+html.pf-side-status:not([data-duo-pose]) body #appHeader { padding-right:calc(var(--duo-r) + 48px) }
+html.pf-side-status.duo-big:not([data-duo-pose]) body #appHeader { padding-right:calc(var(--duo-r) + 158px) }
+#cfpTkModal > div { max-height:100%; overflow:auto }
+#cfpTkModal :is(button,select) { min-height:44px }
+#cfpTkClose { min-width:44px }
+html[data-theme="dark"] #cfpTkModal :is(div,button:not(#cfpTkReset),label,p) { color:var(--ink)!important; border-color:var(--line)!important }
+html[data-theme="dark"] #cfpTkModal > div { background:var(--card)!important }
+html[data-theme="dark"] #cfpTkModal button:not(#cfpTkReset) { background:var(--soft)!important }
+body :is(button,a,input,textarea,select,[role="button"]):focus-visible { outline:3px solid #db8433; outline-offset:2px }
+
+/* Icons never steal clicks from the original tab delegation. */
+#tabs { align-items:center; gap:6px; min-width:0; padding:6px 0; margin:6px 0 14px; border-bottom:1px solid var(--line) }
+#tabs :is(.tab,#studyOpen) {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; min-width:44px;
+  padding:7px 13px; border:0; margin:0; border-radius:10px; font-weight:700;
+  font-family:inherit; font-size:14px; line-height:1.2; color:var(--muted); background:none;
+  text-align:center; touch-action:manipulation; cursor:pointer;
+}
+#tabs :is(.tab,#studyOpen) svg { pointer-events:none; flex:none }
+#tabs .tab::before { display:none!important }
+#tabs #studyOpen { color:var(--brand); font-weight:700 }
+#tabs :is(.tab.active,.tab:hover,#studyOpen:hover) { color:var(--brand); background:var(--tint) }
+@media(max-width:780px) {
+  html:not([data-duo-pose]) #tabs {
+    margin:0; padding:5px max(4px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-bottom));
+    border-top:1px solid var(--line); border-bottom:none; gap:1px;
+  }
+  html:not([data-duo-pose]) #tabs :is(.tab,#studyOpen) {
+    flex:1; flex-direction:column; font-size:10.5px; gap:4px; padding:5px 0; margin:0;
+  }
+  html:not([data-duo-pose]) fieldset, html:not([data-duo-pose]) .wrap { min-width:0 }
+}
+html[data-duo-pose] #tabs { gap:1px }
+html[data-duo-pose] #tabs :is(.tab,#studyOpen) {
+  flex:1; flex-direction:column; font:700 11px/1.2 "DM Sans",system-ui,sans-serif;
+  gap:4px; margin:0; padding:5px 0; white-space:nowrap;
+}
+@media(prefers-reduced-motion:reduce) { body .wrap > section:not(.hidden) { animation:none!important } }

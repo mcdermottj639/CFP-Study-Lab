@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-pose="off">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>CFP Study Lab</title>
+    <link rel="stylesheet" href="study-fonts.css" />
+    <link rel="stylesheet" href="study-studio.css" />
+    <script src="study-data.js" defer></script>
+    <script src="study-studio.js" defer></script>
+    <script src="study-home.js" defer></script>
+    <script src="study-session.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="navwrap">
+        <button class="logo" aria-label="Return to Today" onclick="navTo('today')"></button>
+        <nav aria-label="Study pages"></nav>
+        <div class="tools row"></div>
+      </div>
+    </header>
+    <main>
+      <article id="left" aria-label="Study"></article>
+      <article id="right" aria-label="Details"></article>
+    </main>
+    <dialog id="menu" aria-labelledby="menuHeading"></dialog>
+    <aside id="notice" role="status" hidden></aside>
+    <noscript><a href="./index.html#dash" target="_top">Open CFP Study Home</a></noscript>
+  </body>
+</html>
