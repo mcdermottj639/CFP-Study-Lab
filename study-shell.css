@@ -110,3 +110,89 @@ html[data-duo-pose] #tabs :is(.tab,#studyOpen) {
   gap:4px; margin:0; padding:5px 0; white-space:nowrap;
 }
 @media(prefers-reduced-motion:reduce) { body .wrap > section:not(.hidden) { animation:none!important } }
+
+/* The native course shell has its own tabs and an independent sticky study bar.
+   Give each layer room even when a deep link jumps past the masthead. */
+html:root #cfpTkBtn { width:44px!important; height:44px!important }
+html:root:is(.duo-big,[data-duo-pose]) body > #duoBtn {
+  top:max(6px,env(safe-area-inset-top)); right:calc(58px + max(env(safe-area-inset-right), var(--duo-r, 0px)));
+  height:44px; justify-content:center;
+}
+html:not([data-duo-pose]) .wrap > section { scroll-margin-top:210px }
+html.pf-side-status:not([data-duo-pose]) #csBar { width:calc(100% - var(--duo-r)) }
+html.pf-side-status:not([data-duo-pose]) #cfpTkModal { padding-right:calc(var(--duo-r) + 8px)!important }
+html.pf-side-status:not([data-duo-pose]) #csModal :is(.cs-sub,.cs-actions) { padding-right:calc(var(--duo-r) + 8px) }
+#csModal :is(.cs-link,.cs-chip,#csSave) { min-height:44px }
+@media(max-width:560px) {
+  #csModal #csInput { min-height:66px }
+}
+@media(max-width:430px) {
+  html.pf-side-status #csModal #csInput { min-height:88px }
+  html.pf-side-status #todayGlance .lg-track { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+/* Keep the search and backup dialogs inside one pane without shortening the backdrop. */
+html[data-duo-pose="book"] :is(#csModal,#cfpTkModal) { padding-right:calc(100% - var(--fold-left) + 10px)!important }
+html[data-duo-pose="seated"] :is(#csModal,#cfpTkModal) { padding-top:calc(var(--fold-bottom) + 6px)!important; padding-right:10px!important }
+html[data-duo-pose] #csModal .cs-top { padding-right:10px }
+html[data-duo-pose="book"] #csModal #csInput { min-height:66px }
+@media (max-width:780px) {
+  html:not([data-duo-pose]) :is(.coach .c-head,body.study-focus #studyBar) {
+    top:env(safe-area-inset-top); padding-right:calc(48px + var(--duo-r, 0px))!important;
+  }
+  html.duo-big:not([data-duo-pose]) :is(.coach .c-head,body.study-focus #studyBar) { padding-right:calc(156px + var(--duo-r,0px))!important }
+  html.pf-side-status:not([data-duo-pose]) #todayGlance .lg-track { margin-right:max(0px,calc(var(--duo-r) - 22px)) }
+  html.pf-side-status:not([data-duo-pose]) :is(#studyArea > .card:first-child,#coach .c-card)::before {
+    content:""; float:right; width:max(0px,calc(var(--duo-r) - 24px)); height:80px;
+  }
+  html:not([data-duo-pose]) .coach .c-next { bottom:calc(66px + env(safe-area-inset-bottom)) }
+}
+@media (min-width:781px) {
+  html:not([data-duo-pose]) #tabs { z-index:45; top:env(safe-area-inset-top) }
+  html:not([data-duo-pose]) :is(.coach .c-head,body.study-focus #studyBar) {
+    top:calc(env(safe-area-inset-top) + 57px); padding-right:var(--duo-r, 0px)!important;
+  }
+}
+@media (min-width:781px) and (max-width:960px) {
+  html:not([data-duo-pose]) #tabs { gap:3px }
+  html:not([data-duo-pose]) #tabs :is(.tab,#studyOpen) { padding-inline:5px; font-size:13px; gap:4px }
+}
+/* The top right controls are outside both independently scrolling Book panes. */
+html[data-duo-pose="book"] body:not(.duo-spread) .wrap { top:calc(max(env(safe-area-inset-top), 6px) + 50px) }
+html[data-duo-pose="book"] body #fp513Detail .fp5-detail-card > .small:first-child { padding-right:0 }
+html[data-duo-pose="book"] body.duo-spread .duo-rp { top:56px; max-height:calc(100dvh - 80px) }
+html[data-duo-pose="book"] #duoL #fp513Today .fp5-head { padding-right:0 }
+html:root[data-duo-pose="seated"] body > #tabs { padding:5px 6px max(6px,env(safe-area-inset-bottom)); border-top-width:1px }
+@media (max-width:720px) {
+  html[data-duo-pose="book"] #csModal #csInput { min-height:88px }
+  html[data-duo-pose="book"] #todayGlance .lg-fig small { white-space:normal; overflow-wrap:anywhere }
+  html[data-duo-pose="book"] #tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  html[data-duo-pose="book"] #tabs :is(.tab,#studyOpen) { flex-direction:row }
+}
+
+/* The original Study controls now have persistent captions, including after a
+   Library shortcut preselects a mode. The same Start handler runs the session. */
+#studySetup { container-type:inline-size }
+#studySetup h2 { margin:0 0 14px; font-size:21px }
+#studySetup > .flex { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
+#studySetup .activityFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:end }
+#studySetup label:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; color:var(--muted); font-size:14px; font-weight:600 }
+#studySetup :is(label[hidden],p[hidden]) { display:none }
+#studySetup label:first-child, #studySetup p { grid-column:1 / -1 }
+#studySetup select { display:block; width:100%; min-width:0; max-width:100%; font:500 16px "DM Sans",system-ui,sans-serif; background:var(--soft); color:var(--ink); text-overflow:ellipsis; border-color:var(--line) }
+#studySetup .activityNote { font-size:15px; line-height:1.45; color:var(--muted); margin:0 }
+#studySetup #startBtn { justify-content:center; width:100%; min-height:46px; font-size:16px }
+@container (max-width:335px) {
+  #studySetup .activityFields { grid-template-columns:minmax(0,1fr) }
+}
+html.pf-side-status[data-duo-pose="book"] #studySetup h2,
+html.pf-side-status[data-duo-pose="book"] #studySetup label:first-child,
+html.pf-side-status:not([data-duo-pose]) #studySetup h2 {
+  padding-right:max(0px,calc(var(--duo-r) - 22px));
+}
+html.pf-side-status:not([data-duo-pose]) { scroll-padding-top:164px }
+html:not([data-duo-pose]) .wrap { scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom)) }
+html.pf-side-status[data-duo-pose="book"] #studySetup label:first-child { padding-right:0 }
+@media(max-width:780px) {
+  html:not([data-duo-pose]) #tabs :is(.tab,#studyOpen) { font-size:clamp(10.5px,2.78vw,13px); min-height:46px; padding-block:3px; gap:3px }
+  html:not([data-duo-pose]) { scroll-padding-bottom:calc(66px + env(safe-area-inset-bottom)) }
+}

@@ -53,7 +53,8 @@ const B = (t, a, c = 'btn', i = '', attrs = '') =>
   cta = (t, a) => B(t, a, 'btn primary', 'arrow'),
   ey = (t, c = '') => `<div class="ey ${c}">${t}</div>`,
   tag = (t, c = '') => `<span class="tag ${c}">${t}</span>`,
-  lead = (a, b, x = '') => `<div class="lead"><div>${ey(a, 'blue')}<h1>${b}</h1></div>${x}</div>`,
+  lead = (a, b, x = '', hint = '') =>
+    `<div class="lead"><div>${ey(a, 'blue')}<h1>${b}</h1>${hint ? '<p class="intro">' + hint + '</p>' : ''}</div>${x}</div>`,
   head = (t, x = '') => `<div class="split head"><h2>${t}</h2>${x}</div>`,
   bar = (p, c = 'var(--blue)') => `<div class="bar"><i style="width:${p}%;background:${c}"></i></div>`,
   action = (i, t, s, a, x = '', c = '') =>
@@ -162,19 +163,32 @@ function mixed() {
   }
   openCheck(checkSet[0], true);
 }
+let selectedModule = false;
 function openMod(i) {
   mod = i;
-  navTo('map', true);
-  otherPane();
+  navTo('map', true, true);
+  if (phone()) $('.moduleBack')?.focus({ preventScroll: true });
+  else otherPane();
 }
 function coursePage() {
-  let m = course[mod],
-    n = Object.keys(responses).length;
+  const m = course[mod], n = Object.keys(responses).length, d = homeData();
+  const rows = course.map((unit, i) => {
+    const num = i + 1, selected = i === mod, next = d.focus?.mod === num;
+    const done = unit.los.filter(o => responses[o.id]).length;
+    const note = i === 8 ? 'Apply what you’ve learned' :
+      done ? done + ' of ' + unit.los.length + ' checks tried' : unit.los.length + ' objectives';
+    const stamp = String(num).padStart(2, '0');
+    return B(
+      `<span class="stamp">${stamp}</span><span class="flex"><b>${unit.title}</b><small>${note}</small></span>` +
+        (next ? tag('Up next', 'green') : ''), `openMod(${i})`, 'action unit' + (selected ? ' picked' : ''),
+      'chev', selected ? 'aria-current="true"' : '');
+  }).join('');
   return [
-    `${lead('FP513 · 9 modules', 'Course roadmap', duoTools())}
-<div class="card soft stack compact"><div class="split"><b>Quick checks attempted</b><b>${n} / 48</b></div>${bar((n / 48) * 100)}<small>On this device · Separate from course scores</small></div>
-<div>${course.map((m, i) => action(i === mod ? 'arrow' : String(i + 1).padStart(2, '0'), m.title, i === 8 ? 'Integrated client case' : `${m.los.filter((x) => responses[x.id]).length} of ${m.los.length} tried here`, `mod=${i};draw();otherPane()`, i === mod ? tag('Open') : '', i === mod ? 'mint' : '')).join('')}</div>`,
-    `${lead('Module 0' + (mod + 1), m.title)}${moduleTools(mod + 1)}${mod === 8 ? `<section class="hero">${art}${ey('Studio · Three decisions')}<h2 class="serif">The Ellis<br>family</h2>${B('Meet the clients', 'openCase(0)', 'btn', 'arrow')}</section><p>The family needs money before a bond matures, holds two volatile funds and is comparing taxable and exempt income. Explain the risks, calculate the tradeoffs and decide what to ask next.</p>` : `<section class="card"><h3>Choose a learning objective</h3>${m.los.map((o, j) => action(o.id, o.name, responses[o.id] ? (responses[o.id].hit ? 'Last check correct' : 'Review the reasoning') : 'Try a question', `openCheck('${o.id}')`, responses[o.id] ? icon(responses[o.id].hit ? 'check' : 'retry') : '', responses[o.id]?.hit ? 'mint' : '')).join('')}</section>${cta('Run module checks', `checkSet=course[mod].los.map(o=>o.id);openCheck(checkSet[0],true)`)}${mod === 3 ? link('Guided bond lesson', 'begin(10)') : mod === 5 ? link('Model portfolio risk', 'openLab(1)') : mod === 6 ? link('Compare after-tax yields', 'openLab(2)') : ''}`}${link('Search quick checks', go('saved'), 'search')}`,
+    `${lead('FP513 · Investment planning', 'Course roadmap', duoTools(), 'Choose a module for lessons and practice.')}
+<section class="courseSummary"><div class="split"><b>Quick checks</b><b>${n} / 48</b></div>${bar((n / 48) * 100)}
+<small>Practice on this device. Course scores stay separate.</small></section>
+<section class="unitList">${rows}</section>`,
+    `<div class="moduleLead">${B(icon('back') + 'All modules', "navTo('map',true)", 'link moduleBack')}${lead('Module ' + (mod + 1) + ' of 9', m.title)}</div>${moduleTools(mod + 1)}${mod === 8 ? `<section class="hero">${art}${ey('Studio · Three decisions')}<h2 class="serif">The Ellis<br>family</h2>${B('Meet the clients', 'openCase(0)', 'btn', 'arrow')}</section><p>The family needs money before a bond matures, holds two volatile funds and is comparing taxable and exempt income. Explain the risks, calculate the tradeoffs and decide what to ask next.</p>` : `<section class="card"><h3>Quick checks by topic</h3>${m.los.map((o, j) => action(o.id, o.name, responses[o.id] ? (responses[o.id].hit ? 'Last check correct' : 'Review the reasoning') : 'Try a question', `openCheck('${o.id}')`, responses[o.id] ? icon(responses[o.id].hit ? 'check' : 'retry') : '', responses[o.id]?.hit ? 'mint' : '')).join('')}</section>${cta('Try all checks in this module', `checkSet=course[mod].los.map(o=>o.id);openCheck(checkSet[0],true)`)}${mod === 3 ? link('Guided bond lesson', 'begin(10)') : mod === 5 ? link('Model portfolio risk', 'openLab(1)') : mod === 6 ? link('Compare after-tax yields', 'openLab(2)') : ''}`}${link('Browse all 48 quick checks', go('saved'), 'search')}`,
   ];
 }
 function resetAnswer() {
@@ -235,7 +249,7 @@ function quickCheck() {
     clocked = next > 0;
   return [
     `${lead('Objective ' + id + (clocked ? ' &nbsp; · &nbsp; ' + next + ' / ' + checkSet.length : ''), topics[id], duoTools())}
-<div class="split">${link('Module ' + (mod + 1), go('map'), 'map')}${saveBtn(id)}</div><h2>${esc(q.ask)}</h2>${choices(q.answers, selection, checked, q.correct, 'selection')}
+<div class="split">${link('Module ' + (mod + 1), 'openMod(' + mod + ')', 'map')}${saveBtn(id)}</div><h2>${esc(q.ask)}</h2>${choices(q.answers, selection, checked, q.correct, 'selection')}
 ${checked ? `<div class="split">${tag(selection === q.correct ? 'Correct' : 'Review this one', selection === q.correct ? 'green' : 'rust')}${link('See reasoning', 'otherPane()')}</div>` : confSelect(confidence, 'confidence') + B('Check answer', 'markCheck()', 'btn primary', 'arrow', selection < 0 ? 'disabled' : '')}`,
     checked
       ? `<section class="card stack">${ey('Your answer · ' + (confNames[confidence] || 'Confidence skipped'))}<h2 class="${selection === q.correct ? 'green' : 'rust'}">${selection === q.correct ? 'That’s right.' : 'Check the reasoning.'}</h2><h3>${esc(q.answers[q.correct])}</h3><p>${esc(q.why)}</p><div class="card warm stack compact">${ey('Say it to a client')}<p class="serif talk" style="color:var(--ink)">“${esc(q.say)}”</p></div><a href="${esc(q.source)}" target="_blank" rel="noreferrer" class="small">Read the source ↗</a>${cta(clocked && next < checkSet.length ? 'Next question' : 'See my results', 'nextCheck()')}${link('Try this again', `openCheck('${id}',true)`, 'retry')}</section>${checkTools(id)}`
@@ -351,7 +365,7 @@ function breakdown(k) {
     t = models[2];
   return [
     `${expl(1, 'Use half-year periods', n + ' years × 2 = ' + n * 2 + ' payments. The rate per payment is ' + y + '% ÷ 2 = ' + y / 2 + '%.')}${expl(2, 'Discount each coupon', 'A ' + c + '% coupon on $1,000 gives ' + money(c * 5) + ' twice a year. Discount each payment and add the results.')}<div class="eq">Sum ${money(c * 5)} ÷ (${+(1 + y / 200).toFixed(5)})ᵗ<br>t = 1 … ${n * 2} → ${money(p - principal)}</div>${expl(3, 'Add the principal', 'The final $1,000 is discounted over all ' + 2 * n + ' periods.')}<div class="eq">$1,000 ÷ (${+(1 + y / 200).toFixed(5)})^${n * 2} = ${money(principal)}</div><div class="card tint stack compact"><b>Today’s price · rounded once</b><div class="num">${money(p)}</div><div class="bar" style="height:10px;background:var(--teal)"><i style="width:${((p - principal) / p) * 100}%"></i></div><div class="split small"><b class="blue">Coupons</b><b class="green">Principal</b></div></div>`,
-    `${expl(1, 'Weight the two risks', 'Multiply each annual standard deviation by the fund’s weight. Use percentage points throughout.')}<div class="eq">A = ${100 - w}% × ${a} = ${f(A)}<br>B = ${w}% × ${b} = ${f(D)}</div>${expl(2, 'Allow for shared movements', 'Correlation changes how much the two funds move together. Add the covariance term before taking the square root.')}<div class="eq">σ = √(A² + B² + 2ρAB)<br>= √(${f(A * A)} + ${f(D * D)} + (${f(2 * r * A * D)}))<br>= ${pcts(z)}</div><p class="callout">${r === 1 ? 'At +1, the weighted volatilities add.' : 'The mix has ' + f(A + D - z) + ' percentage points less volatility than at +1 correlation.'}</p>`,
+    `${expl(1, 'Weight each fund’s risk', 'Multiply each fund’s volatility by its share of the portfolio. The results are in percentage points.')}<div class="eq">A = ${100 - w}% × ${a} = ${f(A)}<br>B = ${w}% × ${b} = ${f(D)}</div>${expl(2, 'Account for correlation', 'The symbol ρ measures how closely the funds move together. The term 2ρAB adjusts the combined risk before you take the square root.')}<div class="eq">σ = √(A² + B² + 2ρAB)<br>= √(${f(A * A)} + ${f(D * D)} + (${f(2 * r * A * D)}))<br>= ${pcts(z)}</div><p class="callout">${r === 1 ? 'At +1, the weighted volatilities add.' : 'The mix has ' + f(A + D - z) + ' percentage points less volatility than at +1 correlation.'}</p>`,
     `${expl(1, 'Find the share kept', 'Under a hypothetical flat ' + t.r + '% tax on interest, the family keeps ' + (100 - t.r) + ' cents per dollar.')}${expl(2, 'Work backward', 'Divide exempt income by the fraction kept to find the taxable yield that would match it.')}<div class="eq">${pcts(t.m)} ÷ ${f(1 - t.r / 100)} = ${pcts(t.m / (1 - t.r / 100))}</div>${expl(3, 'Check the actual quote', pcts(t.t) + ' × ' + f(1 - t.r / 100) + ' = ' + pcts(t.t * (1 - t.r / 100)) + ' after tax. Compare that with ' + pcts(t.m) + ' exempt.')}<p class="callout">Check maturity, credit risk, account type and liquidity before drawing a conclusion.</p>`,
   ][k];
 }
@@ -386,15 +400,15 @@ function applyPreset(k, num) {
 function lab() {
   let k = mode;
   return [
-    `${lead('Interactive models', 'Calculation Lab', duoTools())}${tabs(labNames, mode, (i) => `openLab(${i})`)}<section class="card stack compact"><div class="chart" id="visual">${[priceGraph, graph, taxGraph][k](models[k])}</div>
+    `${lead('Interactive models', 'Calculation Lab', duoTools(), 'Move a slider to see the effect.')}${tabs(labNames, mode, (i) => `openLab(${i})`)}<section class="card stack compact"><div class="chart" id="visual">${[priceGraph, graph, taxGraph][k](models[k])}</div>
 ${[slider(0, 'Market yield', 'y', 0, 12, 0.25) + slider(0, 'Coupon rate', 'c', 2, 8, 0.5) + slider(0, 'Years to maturity', 'n', 1, 20, 1, ' yr'), '<div class="risks">' + slider(1, 'Correlation', 'r', -1, 1, 0.05, '') + slider(1, 'Weight of fund B', 'w', 0, 100, 5) + slider(1, 'Volatility of A', 'a', 4, 24, 1) + slider(1, 'Volatility of B', 'b', 4, 30, 1) + '</div>', slider(2, 'Marginal tax rate', 'r', 0, 50, 1) + slider(2, 'Tax-exempt yield', 'm', 1, 8, 0.1) + slider(2, 'Taxable yield', 't', 1, 10, 0.1)][k]}
-<div class="split">${link('Reset', 'models[mode]={...defaults[mode]};draw()', 'retry')}${link('See the math', 'otherPane()')}</div></section>
-<small>${['$1,000 face, on a coupon date just after payment. Fixed semiannual payments, nominal yield compounded twice a year. Assume no options or default.', 'Two long-only funds with fixed annual volatilities. This is a model of risk, not a return forecast.', 'Hypothetical federal tax only in a taxable account. Assume fully exempt interest on one bond, similar credit and maturity. Ignore other taxes and costs.'][k]}</small>`,
-    `${lead('Step by step · ' + ['4.1.1', '6.2.4', '7.4.1'][k], ['Where the price comes from', 'How the risks combine', 'Which yield wins?'][k])}<div class="stack" id="numbers">${breakdown(k)}</div><div id="experiment">${experiment(k)}</div><div class="grid">${cta('Test yourself', k === 0 ? 'startTrial(0)' : `openCheck('${['4.1.1', '6.2.4', '7.4.1'][k]}')`)}${B('Explain to a client', `openCase(${k})`)}</div>`,
+<div class="split">${link('Reset', 'models[mode]={...defaults[mode]};draw()', 'retry')}${link('See each step', 'otherPane()')}</div></section>
+<small>${['Price a $1,000 bond just after a payment. Coupons and compounding are semiannual. Assume no default or early redemption.', 'The chart shows annual volatility as you shift money from A to B. The dashed line shows what happens if the funds move in perfect sync.', 'Compare two bonds in a taxable account. Assume similar credit risk and maturity. One pays fully exempt interest. Only federal income tax is modeled.'][k]}</small>`,
+    `${lead('Step by step · ' + ['4.1.1', '6.2.4', '7.4.1'][k], ['Where the price comes from', 'How the risks combine', 'Which bond pays more after tax?'][k])}<div class="stack" id="numbers">${breakdown(k)}</div><div id="experiment">${experiment(k)}</div><div class="grid">${cta('Test yourself', k === 0 ? 'startTrial(0)' : `openCheck('${['4.1.1', '6.2.4', '7.4.1'][k]}')`)}${B('Explain to a client', `openCase(${k})`)}</div>`,
   ];
 }
 function steps(i) {
-  return `<div class="steps">${['Predict', 'Calculate', 'Explain', 'Retest'].map((v, j) => `<div class="${i === j ? 'now' : i > j ? 'past' : ''}">${v}</div>`).join('')}</div>`;
+  return `<div class="steps" role="list" aria-label="Lesson steps">${['Predict', 'Calculate', 'Explain', 'Retest'].map((v, j) => `<div role="listitem" ${i === j ? 'aria-current="step"' : ''} class="${i === j ? 'now' : i > j ? 'past' : ''}">${v}</div>`).join('')}</div>`;
 }
 let predict = -1;
 function lesson() {
@@ -402,7 +416,7 @@ function lesson() {
   return [
     `${lead('Module 4 · 4.1.1', 'Bond prices and rates', duoTools())}${steps(0)}<section class="card warm stack compact"><div class="row"><span class="avatar">E</span><b>The Ellis family</b></div><h2 class="serif talk">“Why did my bond lose value when the payments stayed the same?”</h2></section>
 <p>The family owns a $1,000 bond with five years left. It pays a 4% annual coupon in two installments. Comparable new bonds now yield 6%.</p><h3>What would a buyer pay today?</h3>${choices(['More than $1,000', 'Exactly $1,000', 'Less than $1,000'], predict, false, 2, 'predict')}
-${predict < 0 ? '<small>Make a prediction before opening the calculation.</small>' : `<div class="callout"><b>${predict === 2 ? 'Exactly.' : 'Think like the buyer.'}</b><p>A new 6% bond issued at par would pay more interest. A lower price makes the existing $20 payments competitive.</p></div>${cta('Calculate the price', 'startTrial(0)')}`}`,
+${predict < 0 ? '<small>Make a prediction before opening the calculation.</small>' : `<div class="callout"><b>${predict === 2 ? 'Exactly.' : 'Think like the buyer.'}</b><p>A new $1,000 bond with a 6% coupon pays $30 every six months. This one pays $20. Buyers want a lower price to make up the difference.</p></div>${cta('Calculate the price', 'startTrial(0)')}`}`,
     predict < 0
       ? `<section class="hero">${art}<div class="ey" style="color:white">Case 04 · Fixed income</div><h2 class="serif">The price<br>of income</h2></section><div class="card stack"><h3>Follow the cash</h3><div class="grid"><div>${ey('Every half year')}<strong class="num">$20</strong></div><div>${ey('At maturity')}<strong class="num">$1,000</strong></div></div><p>There are 10 coupon payments. The last one arrives with the principal. Which of these promised amounts changes when market rates rise?</p></div>`
       : `${lead('Try it', 'Price versus yield')}<div class="card">${miniBond()}</div><div class="stack compact"><b>Try 4%, then 6%, then 8%.</b><p>The bond pays the same cash flows throughout. The new price reflects the yield buyers require.</p>${link('Open the full calculation', 'openLab(0)')}</div>`,
@@ -497,9 +511,10 @@ function quiz() {
     done = ret && feedback && hit,
     rep = step === 1,
     principal = 1000 / (1 + y / 200) ** (n * 2);
-  let left = `${lead('FP513 · 4.1.1', trial === 0 ? 'Price the bond' : ret ? 'Fresh retest' : 'Guided practice', duoTools())}
-${steps(ret ? 3 : 1)}<div class="split">${tag(ret ? 'New numbers · No hints' : trial === 0 ? 'Calculation' : 'One more example')}${saveBtn('drill' + trial)}</div>
-<h2>What is the bond worth today?</h2><p>Just after a coupon payment, a $1,000 bond has <b>${n} years left</b>. Its annual coupon is <b>${c}%</b>, paid twice a year. The required nominal yield is <b>${y}%</b>, compounded semiannually.</p>
+  let left = `${lead('Practice · FP513 · 4.1.1', trial === 0 ? 'Price the bond' : ret ? 'Fresh retest' : 'Guided practice', duoTools())}
+${steps(ret ? 3 : 1)}
+<div class="split wrap">${B('By topic', go('map'), 'link')}${B('Questions & exams', "native('study')", 'link')}${saveBtn('drill' + trial)}</div>
+<p>A <b>$1,000</b> bond has <b>${n} years left</b> and a <b>${c}%</b> annual coupon paid twice a year. The annual yield is <b>${y}%</b>, compounded twice a year. <b>What is it worth just after a coupon payment?</b></p>
 ${choices(
   opts.map((x) => money(x[0])),
   answer,
@@ -510,9 +525,9 @@ ${choices(
 ${feedback ? `<div class="split">${tag(hit ? 'Correct' : 'Review the calculation', hit ? 'green' : 'rust')}${link('Show feedback', 'otherPane()')}</div><div class="flowBreak">${ey('Present value · Round the total last')}<div class="bar" style="height:10px;background:var(--teal)"><i style="width:${(100 * (v - principal)) / v}%"></i></div><div class="split small"><b class="blue">Coupons · ${money(v - principal)}</b><b class="green">Principal · ${money(principal)}</b></div></div>` : confSelect(certainty, 'certainty') + B('Check answer', 'grade()', 'btn primary', 'arrow', answer < 0 ? 'disabled' : '')}`;
   let rhs;
   if (!feedback)
-    rhs = `${lead('Working space', 'Your reasoning')}<div class="card stack"><p>${ret ? 'Try this one independently. Write down your assumptions before choosing.' : 'What changes per payment period? Think about the coupon, the yield and the number of periods.'}</p><textarea maxlength="4000" rows="4" placeholder="Write your steps here…" aria-label="Your working" oninput="scratch[trial]=this.value">${esc(scratch[trial] || '')}</textarea>${ret ? '' : `<details ${trial === 1 ? 'open' : ''}><summary>Show a hint</summary><p>Use ${n * 2} periods, a ${y / 2}% rate per period, and ${money(c * 5)} each half-year. Discount the principal separately.</p></details>`}<small>Personal scratchpad · Stored on this device only.</small></div>${link('Revisit the lesson', go('lesson'), 'lesson')}${link('Try a different topic', go('map'), 'map')}${link('Course questions & exams', "native('study')", 'quiz')}`;
+    rhs = `${lead('Optional', 'Work it out')}<div class="card stack"><p>${ret ? 'Try this one independently. Write down your assumptions before choosing.' : 'What changes per payment period? Think about the coupon, the yield and the number of periods.'}</p><textarea maxlength="4000" rows="4" placeholder="Write your steps here…" aria-label="Your working" oninput="scratch[trial]=this.value">${esc(scratch[trial] || '')}</textarea>${ret ? '' : `<details ${trial === 1 ? 'open' : ''}><summary>Show a hint</summary><p>Use ${n * 2} periods, a ${y / 2}% rate per period, and ${money(c * 5)} each half-year. Discount the principal separately.</p></details>`}<small>Your notes stay on this device.</small></div><div class="quick">${link('Back to the answers', "(document.querySelector('.choice.on') || document.querySelector('.choice')).focus()", 'back')}</div>${link('Revisit the lesson', go('lesson'), 'lesson')}`;
   else if (rep)
-    rhs = `${lead('Guided correction', 'Match the time periods')}<div class="card stack"><h3>Which rate belongs in each of the ${n * 2} periods?</h3><div class="grid">${[y, y / 2].map((num, i) => B(num + '%', `fix=${i};draw()`, 'btn ' + (fix === i ? 'on' : ''))).join('')}</div>${fix < 0 ? '' : fix === 0 ? '<p class="rust">That covers a full year. The bond pays twice a year, so divide by two.</p>' : `<b class="green">Right. Now discount both parts.</b><div class="eq">Coupon = ${money(c * 5)}<br>Present value of coupons = ${money(v - principal)}<br>Present value of principal = ${money(principal)}<br><b>Price = ${money(v)}</b></div><small>Total calculated before rounding.</small>${cta(ret ? 'Try another retest' : 'Practice with new numbers', ret ? 'startTrial(trial===5?2:trial+1)' : 'startTrial(1)')}`}</div>${link('Back to all choices', 'step=0;draw()', 'back')}`;
+    rhs = `${lead('Guided correction', 'Match the time periods')}<div class="card stack"><h3>Which rate belongs in each of the ${n * 2} periods?</h3><div class="grid">${[y, y / 2].map((num, i) => B(num + '%', `fix=${i};draw()`, 'btn ' + (fix === i ? 'on' : ''))).join('')}</div>${fix < 0 ? '' : fix === 0 ? '<p class="rust">That covers a full year. The bond pays twice a year, so divide by two.</p>' : `<b class="green">Right. Now discount both parts.</b><div class="eq">Half-year coupon = ${money(c * 5)}<br>Present value of coupons = ${money(v - principal)}<br>Present value of principal = ${money(principal)}<br><b>Price = ${money(v)}</b></div><small>Total calculated before rounding.</small>${cta(ret ? 'Try another retest' : 'Practice with new numbers', ret ? 'startTrial(trial===5?2:trial+1)' : 'startTrial(1)')}`}</div>${link('Back to all choices', 'step=0;draw()', 'back')}`;
   else
     rhs = `<section class="card stack feedback" aria-live="polite">${ey((confNames[certainty] || 'Unrated') + ' · ' + (hit ? 'Correct' : 'Missed'))}<div class="stack compact"><h2 class="${hit ? 'green' : 'rust'}">${done ? 'Retest passed' : hit ? 'That’s right.' : 'Trace your answer'}</h2>${hit ? '<div class="num">' + money(v) + '</div><p>' + opts[right][2] + '</p>' : `<div class="grid"><div class="card warm"><small>Your answer · ${'ABCD'[answer]}</small><b class="wrongTotal rust">${money(opts[answer][0])}</b></div><div class="card mint"><small>Correct · ${'ABCD'[right]}</small><b class="wrongTotal green">${money(v)}</b></div></div><p>${diagnose(answer, opts, c, y, n)}</p>`}</div>
 ${done ? `<p class="callout">You solved a fresh example. Test this again on a later day before counting it toward retention.</p>${cta('View my results', "resume='';navTo('progress',true)")}${link('Try another example', 'startTrial(trial===5?2:trial+1)')}` : hit ? (trial === 0 ? cta('Practice with new numbers', 'startTrial(1)') : cta('Explain it to the Ellises', `models[0]={c:${c},y:${y},n:${n}};openCase(0)`)) : cta('Work through it', 'step=1;draw();otherPane()')}
@@ -588,15 +603,21 @@ function clients() {
   let k = caseno,
     [t, ask, detail, list] = cases[k],
     [numbers, result, say] = caseData(k);
+  // The full case still ends with a bond retest. Standalone examples link back to the topic.
+  let next = cta('Take the bond retest', 'startTrial(2)');
+  if (session === 25 && k < 2) next = cta('Next client question', `openCase(${k + 1})`);
+  if (session !== 25 && k === 1) next = cta('Practice portfolio risk', "openCheck('6.2.4')");
+  if (session !== 25 && k === 2) next = cta('Practice bond yields', "openCheck('7.4.1')");
   return [
-    `${lead('Fictional family case', 'The Ellis family', duoTools())}${tabs(['Bond', 'Portfolio', 'Taxes'], k, (i) => `openCase(${i})`)}
-<section class="card warm stack"><div class="row"><span class="avatar">E</span><div><b>${t}</b><small>Conversation ${k + 1} of 3</small></div></div><h2 class="serif talk">“${ask}”</h2><p style="color:var(--ink)">${detail}</p></section>
-<div class="stack compact"><div class="split"><b>Your response</b>${tag('Self-review')}</div><small>Speak or write two sentences. Close with a question. Drafts stay on this device.</small><textarea maxlength="4000" aria-label="Your response" rows="4" placeholder="Practice here without personal client details…" oninput="reply[caseno]=this.value">${esc(reply[k])}</textarea>${cta('Compare with a sample', 'showReply=true;draw();otherPane()')}</div>
-<div class="split wrap">${link('See the numbers', `openLab(${k})`, 'lab')}${link('Bond retest', 'startTrial(2)')}</div>`,
-    `<div class="card stack compact">${ey('Scenario from Calc Lab')}<h2>${result}</h2><p class="small">${numbers}</p>${k === 2 ? '<small>Illustrative single tax rate on interest. Similar risks and maturities assumed.</small>' : ''}${k === 1 ? '<small>Fund A · ' + models[1].a + '% volatility &nbsp; Fund B · ' + models[1].b + '%</small>' : ''}</div>
+    `${lead('Client practice · Fictional case', 'The Ellis family', duoTools(), 'Choose a topic and explain it in plain English.')}${tabs(['Bond', 'Portfolio', 'Taxes'], k, (i) => `openCase(${i})`)}
+<section class="card warm stack"><div class="row"><span class="avatar">E</span><div><b>${t}</b><small>Conversation ${k + 1} of 3</small></div></div><h2 class="serif talk">“${ask}”</h2><p style="color:var(--ink)">${detail}</p><div class="quick small">${numbers}</div></section>
+<div class="stack compact"><div class="split"><b>Your response</b>${tag('Self-review')}</div><small>Explain it in two sentences, then ask a question. Your draft stays on this device.</small><textarea maxlength="4000" aria-label="Your response" rows="4" placeholder="Practice here without personal client details…" oninput="reply[caseno]=this.value">${esc(reply[k])}</textarea>${cta('Compare with a sample', 'showReply=true;draw();otherPane()')}</div>
+<div class="split wrap">${link('Open in Lab', `openLab(${k})`, 'lab')}${link('Bond retest', 'startTrial(2)')}</div>`,
+    `<div class="card stack compact">${ey(['Estimated sale price', 'Portfolio risk', 'Annual income after tax'][k])}<h2>${result}</h2><p class="small">${numbers}</p>${k === 2 ? '<small>Illustrative single tax rate on interest. Similar risks and maturities assumed.</small>' : ''}${k === 1 ? '<small>Fund A · ' + models[1].a + '% volatility &nbsp; Fund B · ' + models[1].b + '%</small>' : ''}</div>
 ${showReply ? `<section class="card mint stack compact">${ey('Sample explanation')}<p style="color:var(--ink);font-size:17px">“${say}”</p></section>` : ''}
-<div class="card stack compact"><div class="split"><h3>Did you cover it?</h3><b class="green" id="marks">${rubrics[k].filter(Boolean).length} / 3</b></div>${list.map((x, i) => `<label class="check"><input type="checkbox" ${rubrics[k][i] ? 'checked' : ''} onchange="rubrics[caseno][${i}]=this.checked;document.querySelector('#marks').textContent=rubrics[caseno].filter(Boolean).length+' / 3'">${x}</label>`).join('')}<small>Self-assessment only. No recording or automated grade.</small></div>
-${showReply ? (session === 25 && k < 2 ? cta('Next client question', `openCase(${k + 1})`) : cta('Take the bond retest', 'startTrial(2)')) : ''}`,
+<div class="card stack compact"><div class="split"><h3>Check your response</h3><b class="green" id="marks">${rubrics[k].filter(Boolean).length} / 3</b></div>${list.map((x, i) => `<label class="check"><input type="checkbox" ${rubrics[k][i] ? 'checked' : ''} onchange="rubrics[caseno][${i}]=this.checked;document.querySelector('#marks').textContent=rubrics[caseno].filter(Boolean).length+' / 3'">${x}</label>`).join('')}<small>Self-assessment only. No recording or automated grade.</small></div>
+${showReply ? next : ''}
+<div class="quick">${link('Back to my response', "document.querySelector('#left textarea').focus()", 'back')}</div>`,
   ];
 }
 function questionName(k) {
@@ -642,7 +663,7 @@ function matchingTopics() {
 }
 function saved() {
   return [
-    `${lead('On this device', 'Search & saved', duoTools())}<div class="card soft stack compact">${cta('Search the full library', "native('search')")}${link('Saved questions & previous searches', "native('saved')", 'save')}</div><input type="search" aria-label="Search objectives"  placeholder="Find beta, yield, 4.1.1…" value="${esc(filter)}" oninput="filter=this.value;document.querySelector('#matches').innerHTML=matchingTopics()"><div class="quick">${link('See matching topics', 'otherPane()')}</div><section>${head('Saved exercises', tag(marked.size))}${savedRows()}</section><small>Quick search covers 48 extra exercises. Use the full library above for readings, cards, saved searches and course questions.</small>`,
+    `${lead('FP513 · On this device', 'Saved practice', duoTools())}<div class="card soft stack compact">${cta('Search the full library', "native('search')")}${link('Saved questions & previous searches', "native('saved')", 'save')}</div><input type="search" aria-label="Search objectives"  placeholder="Find beta, yield, 4.1.1…" value="${esc(filter)}" oninput="filter=this.value;document.querySelector('#matches').innerHTML=matchingTopics()"><div class="quick">${link('See matching topics', 'otherPane()')}</div><section>${head('Saved exercises', tag(marked.size))}${savedRows()}</section><small>Quick search covers 48 extra exercises. Use the full library above for readings, cards, saved searches and course questions.</small>`,
     `${lead('FP513', 'Matching topics')}<div id="matches">${matchingTopics()}</div>`,
   ];
 }
@@ -720,6 +741,8 @@ function draw() {
     a = l.scrollTop,
     b = r.scrollTop,
     sy = scrollY;
+  document.documentElement.dataset.page = page;
+  document.documentElement.classList.toggle('moduleView', page === 'map' && selectedModule);
   let parent = { lesson: 'lab', check: 'quiz', saved: 'map' }[page] || page;
   $('nav').innerHTML = Object.keys(names)
     .map((k) =>
@@ -745,18 +768,19 @@ function draw() {
   (document.scrollingElement || document.documentElement).scrollTop = sy;
   persistSession();
 }
-function navTo(k, top = false) {
+function navTo(k, top = false, detail = false) {
   if (!['today', 'map', 'lab', 'quiz', 'clients', 'progress', 'check', 'saved', 'lesson', 'about'].includes(k))
     return;
   let from = page;
   previous[from] = [scrollY, $('#left').scrollTop, $('#right').scrollTop];
   page = k;
+  if (k === 'map') selectedModule = detail;
   if (['quiz', 'check', 'lesson', 'clients'].includes(k)) resume = k;
   if (k === 'lesson' && from !== 'quiz' && predict === -1) models[0] = { ...defaults[0] };
   if (k === 'progress' && resume === 'quiz' && feedback && trial >= 2 && answer === problem(trial).right)
     resume = '';
   draw();
-  let pos = top || k === from ? [0, 0, 0] : previous[k] || [0, 0, 0];
+  let pos = top || k === from || (k === 'map' && phone()) ? [0, 0, 0] : previous[k] || [0, 0, 0];
   (document.scrollingElement || document.documentElement).scrollTop = pos[0];
   $('#left').scrollTop = pos[1];
   $('#right').scrollTop = pos[2];
