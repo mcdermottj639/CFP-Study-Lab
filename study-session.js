@@ -257,8 +257,8 @@ function duoTools() {
   return '<div class="duoTools">' + toolsRow() + '</div>';
 }
 function moduleTools(num) {
-  return `<section class="grid moduleTools">${B('Read lesson', `native('read',${num})`, 'btn', 'lesson')}${B('Course questions', `native('practice',${num})`, 'btn', 'quiz')}
- ${B('Module resources', `native('hub',${num})`, 'btn', 'stack')}${B('Evidence', `native('evidence',${num})`, 'btn', 'progress')}</section>`;
+  return `<section class="grid moduleTools">${B('Read lesson', `native('read',${num})`, 'btn primary', 'lesson')}${B('Course questions', `native('practice',${num})`, 'btn', 'quiz')}
+ ${B('Module resources', `native('hub',${num})`, 'btn', 'stack')}${B('Module results', `native('evidence',${num})`, 'btn', 'progress')}</section>`;
 }
 function checkTools(k) {
   return `<div class="grid">${B('Read lesson', `native('read','${k}')`, 'btn', 'lesson')}${B('Course practice', `native('practice','${k}')`, 'btn', 'quiz')}</div><small>These quick checks stay on this device. Course practice uses your existing question bank and scoring.</small>`;
@@ -270,19 +270,37 @@ function openMenu() {
   const menu = $('#menu'),
     active = homeData().active,
     dark = document.documentElement.classList.contains('dark');
-  menu.innerHTML = `<div class="stack compact"><div class="split"><h2 id="menuHeading">Study library</h2>${I('cross', 'Close library', 'closeMenu()')}</div>
- <div class="grid">${B(dark ? 'Light mode' : 'Dark mode', 'closeMenu();host()?.toggleTheme()', 'btn', dark ? 'sun' : 'moon')}${B('Settings', 'native("toolkit")', 'btn', 'stack')}</div>
- ${active ? action('play', 'Resume guided study', esc(active.course), "native('resume')") : ''}
- ${action('search', 'Search everything', 'Find a lesson or paste a question', "native('search')")}
- ${action('save', 'Saved questions', 'Private searches and past matches', "native('saved')")}
- ${action('map', 'All courses', 'FP511, FP512 and FP513 · Readers, slides and media', "native('modules')")}
- ${action('quiz', 'Study & exams', 'Flashcards, quizzes, calculations and mock exams', "native('study')")}
- ${action('clock', 'Plan & schedule', 'Calendar, pacing and study coach', "native('dash')")}
- ${action('progress', 'Full analytics', 'Kaplan scores, retention and mistakes', "native('analytics')")}
- ${action('stack', 'Studio exercises', 'Saved checks and practice by objective', "closeMenu();navTo('saved')")}
- ${action('help', 'Study guide', 'How to practice · Sources and privacy', "closeMenu();navTo('about')")}
- ${action('arrow', 'Return to Study Home', 'Continue where you left off in the full app', 'native()')}
- </div>`;
+  const shortcut = (symbol, title, action) => B(icon(symbol) + '<span>' + title + '</span>', action, 'jump');
+  const setup = (symbol, title, mode) => shortcut(symbol, title, `native('setup','${mode}')`);
+  const group = (title, ...items) =>
+    `<section class="shelf"><h3>${title}</h3><div class="grid">${items.join('')}</div></section>`;
+  menu.innerHTML = `<div class="menuTitle"><h2 id="menuHeading">Study library</h2>${I('cross','Close library','closeMenu()')}</div>
+  <div class="shelves">
+    ${B(icon('search')+'Search or paste a question', "native('search')", 'btn primary wide')}
+    ${active ? action('play', 'Resume guided study', esc(active.course), "native('resume')") : ''}
+    ${group('Learn & review',
+      shortcut('map', 'All courses', "native('modules')"),
+      shortcut('lesson', 'FP513 lessons', "closeMenu();navTo('map',true)"),
+      shortcut('save', 'Saved questions', "native('saved')"),
+      shortcut('star', 'Saved practice', "closeMenu();navTo('saved',true)"),
+      shortcut('retry', 'Missed questions', "native('misses')"),
+      shortcut('clock', 'Study calendar', "native('schedule')"))}
+    ${group('Practice & exams',
+      setup('stack', 'Flashcards', 'flash'), setup('quiz', 'Question bank', 'quiz'),
+      setup('lab', 'Calculator drills', 'calc'), setup('clients', 'Client scenarios', 'scenario'),
+      setup('flag', 'Mock exam', 'mock'), setup('lesson', 'FP513 forms', 'fp513a'))}
+    ${group('Scores & planning',
+      shortcut('progress','Full analytics',"native('analytics')"),
+      shortcut('check','Kaplan scores',"native('kaplan')"),
+      shortcut('today','Study plan',"native('dash')"),
+      shortcut('quiz','All study modes',"native('study')"))}
+    ${group('App & settings',
+      shortcut(dark ? 'sun' : 'moon', dark ? 'Light mode' : 'Dark mode', 'closeMenu();host()?.toggleTheme()'),
+      shortcut('stack','Settings',"native('toolkit')"),
+      shortcut('help','Study guide',"closeMenu();navTo('about',true)"),
+      shortcut('back','Course tools','native()'))}
+    <small>Saved questions include your searches and matches. Saved practice includes the quick checks and examples you bookmark on this device.</small>
+  </div>`;
   menu.showModal();
   menu.scrollTop = 0;
 }

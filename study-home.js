@@ -68,12 +68,12 @@ const homeData = () => {
 function homeMeasures(d) {
   return [
     [
-      'Course work',
+      'Objectives tried',
       d.attempted,
       d.total,
       '#345ce1',
-      'FP513 objectives with a recorded answer. Flashcards and extra exercises here are separate. ' +
-        (d.coursePassed ? 'FP513 is marked passed in your schedule.' : 'No FP513 pass marked in your schedule.'),
+      'These objectives have at least one course answer. Quick checks and flashcards are separate. ' +
+        (d.coursePassed ? 'FP513 is marked passed in your schedule.' : 'Mark the course passed in your schedule when you finish.'),
       'Exam schedule',
       "native('schedule')",
     ],
@@ -203,7 +203,7 @@ function homeHero(d) {
     start = "native('resume')";
   } else if (d.ready && f && (f.mod === 9 || Object.hasOwn(studyPrompts, f.id))) {
     title = f.mod === 9 ? 'What would you recommend?' : studyPrompts[f.id];
-    trail = 'Module ' + homeNum(f.mod) + ' · ' + (f.mod === 9 ? 'Integrated case' : 'LO ' + esc(f.id));
+    trail = 'Module ' + homeNum(f.mod) + ' · ' + (f.mod === 9 ? 'Integrated case' : 'Topic ' + esc(f.id));
     detail =
       f.mod === 9
         ? 'Put the course to work in a client case.'
@@ -229,7 +229,7 @@ function homeCourse(d) {
   if (!d.ready) return link('Open study tools', "native('dash')", 'stack');
   const a = d.active;
   const coach = a ? "native('resume')" : "native('coach')";
-  return `<div class="hpShortcuts">${link(a ? 'Resume coach' : 'FP513 coach', coach, 'play')}${link('All courses', "native('modules')", 'map')}${link('Study tools', "native('study')", 'stack')}</div>`;
+  return `<div class="hpShortcuts">${link(a ? 'Resume coach' : 'FP513 coach', coach, 'play')}${link('All courses', "native('modules')", 'map')}${link('Saved questions', "native('saved')", 'save')}</div>`;
 }
 function today() {
   const d = homeData();
@@ -257,7 +257,7 @@ function today() {
       action('retry', 'Missed questions', 'All courses', "native('misses')", tag(homeNum(d.misses)), 'mint') +
       action(
         'save',
-        'Saved searches',
+        'Saved questions',
         'Questions, keywords and previous matches',
         "native('saved')",
         tag(homeNum(d.saved)),
@@ -273,11 +273,11 @@ function today() {
     ${homeHero(d)}
     <section><div class="grid tri">${[3, 10, 25].map((m, i) => B(`<span class="num">${m} min</span>${icon('up')}<small>${['Quick recall', 'Bond lesson', 'Client case'][i]}</small>`, `begin(${m})`, 'tile ' + (i === 1 ? 'on' : ''))).join('')}</div>${homeCourse(d)}</section>
     <section class="card stack">${head('Your progress', link('Details', go('progress')))}${metrics(d)}<div class="rule">${roadmap(d)}</div></section>
-    <section>${head('Review queue', link('Saved · ' + marked.size, go('saved')))}${queue}</section>`,
+    <section>${head('Review queue', link('Saved practice · ' + marked.size, go('saved')))}${queue}</section>`,
     `<div class="lead"><div>${ey('Live experiment', 'blue')}<h2>Move the market</h2></div>${link('Open Calc Lab', 'openLab(0)', 'up')}</div>
     <section class="card miniLab">${miniBond()}</section>
     <section class="card warm stack compact"><div class="split"><div class="row"><span class="avatar">E</span><div><b>The Ellis family</b><small>Client conversation · 2 min</small></div></div>${I('arrow', 'Open client conversation', 'openCase(0)')}</div><h3 class="serif talk">“If we hold it, will we still get our $1,000 back?”</h3>${link('Practice your answer', 'openCase(0)', 'clients')}</section>
-    ${week(d)}${link('Full dashboard', "native('dash')", 'clock')}`,
+    ${week(d)}${link('Plan & schedule', "native('dash')", 'clock')}`,
   ];
 }
 
@@ -338,7 +338,7 @@ function homeSelection(d, list) {
     'Objectives with scheduled reviews due.',
     'Proficient objectives by latest accuracy.',
   ][viewingGroup];
-  return `<section class="stack compact">${head('Topic evidence', link('Full analytics', "native('analytics')"))}
+  return `<section class="stack compact">${head('Topic results', link('Full analytics', "native('analytics')"))}
   ${tabs(['Needs work', 'Due', 'Strengths'], viewingGroup, (i) => `viewingGroup=${i};topic=0;showMoreTopics=false;draw()`)}
   <small>${note}</small>
   <div>${
@@ -402,7 +402,7 @@ function homeEvidence(d, o) {
     <div class="grid tri hpTopicStats">${stats.map(([s, n, t]) => `<div><h3>${t ? homeFraction(n, t) : '—'}</h3><small>${s}</small></div>`).join('')}</div>
     <p>${note}</p>
     ${cta('Practice this concept', `native('practice','${o.id}')`)}
-    <div class="split">${link('Read lesson', `native('read','${o.id}')`, 'lesson')}${link('Module evidence', `native('evidence',${+o.id[0]})`)}</div>
+    <div class="split">${link('Read lesson', `native('read','${o.id}')`, 'lesson')}${link('Module results', `native('evidence',${+o.id[0]})`)}</div>
     ${misses.length ? `<div>${ey('Recent misses · Includes corrected items')}${homeRecent(misses.slice(0, 4))}${misses.length > 4 ? `<details><summary>View ${misses.length - 4} more</summary>${homeRecent(misses.slice(4))}</details>` : ''}</div>` : ''}
     </section>`;
 }
@@ -422,10 +422,10 @@ function homeLocalJournal() {
       tag(confNames[x.conf] || 'Unrated', x.hit ? 'green' : 'rust'),
       x.hit ? 'mint' : 'warm',
     );
-  return `<section class="card stack compact">${ey('Extra practice · This device')}<div class="split"><h2>${log.length ? homeFraction(log.length - misses.length, log.length) + ' correct' : 'Extra practice'}</h2><span class="num" id="clock">${clockText()}</span></div><small>Active time this visit. Extra practice is separate from course scores and scheduled reviews.</small>
-    <div class="grid"><button class="card soft stack compact" style="align-items:start" onclick="navTo('map',true)"><span class="num">${Object.keys(responses).length}/48</span><small>Quick checks ↗</small></button><button class="card soft stack compact" style="align-items:start" onclick="retryMisses(true)" ${flags.length ? '' : 'disabled'}><span class="num">${flags.length}</span><small>Confident misses ${flags.length ? '↗' : ''}</small></button></div>
+  return `<section class="card stack compact localJournal"><div class="journalIntro stack compact">${ey('This device · Extra practice')}<div class="split"><h2>${log.length ? homeFraction(log.length - misses.length, log.length) + ' correct' : 'Practice time'}</h2><span class="num" id="clock">${clockText()}</span></div><small>Time active this visit. These exercises stay separate from course scores and scheduled reviews.</small></div>
+    <div class="grid"><button class="card soft stack compact" style="align-items:start" onclick="navTo('map',true)"><span class="num">${Object.keys(responses).length}/48</span><small>Quick checks ↗</small></button><button class="card soft stack compact" style="align-items:start" onclick="retryMisses(true)" ${flags.length ? '' : 'disabled'}><span class="num">${flags.length}</span><small>Missed when certain ${flags.length ? '↗' : ''}</small></button></div>
     ${misses.some((x) => !x.k.startsWith('drill')) ? cta('Retry missed objectives', 'retryMisses(false)') : ''}
-    ${head('Mistake journal', link('Saved', go('saved')))}
+    ${head('Mistake journal', link('Saved practice', go('saved')))}
     ${repeated >= 2 ? `<div class="callout">You chose the annual-rate result ${repeated} times. Write down the payment frequency first.</div>` : ''}
     ${misses.length ? misses.slice(0, 4).map(row).join('') : '<p class="small">Missed quick checks and bond exercises appear here.</p>'}
     ${log.length ? `<details><summary>All attempts · ${log.length}</summary>${log.map(row).join('')}</details>` : ''}</section>`;
@@ -447,13 +447,13 @@ function progress() {
   ${link('Open question bank', "native('study')", 'quiz')}</section>`
     : '';
   return [
-    `${lead('Investment planning', 'Progress', duoTools())}
+    `${lead('FP513 · Investment planning', 'Progress', duoTools(), 'Tap a number to see what it measures.')}
     <section class="card stack">${metrics(d)}<div class="rule stack compact"><b>${m[0]}</b><p class="small">${d.ready ? m[4] : 'Study history unavailable. Check the original dashboard.'}</p>${link(m[5], m[6])}</div></section>
     ${homeTrend(d)}${homeSelection(d, list)}${bankInfo}`,
     `${prioritizeTopic ? detail : ''}${homeLocalJournal()}${prioritizeTopic ? '' : detail}
     <section>${head('Course misses', link('All courses', "native('misses')"))}
     ${recent.length ? `<small>Recent FP513 questions, including corrected ones. Retry with the original template.</small>${homeRecent(recent.slice(0, 4))}${recent.length > 4 ? `<details><summary>More missed questions</summary>${homeRecent(recent.slice(4))}</details>` : ''}` : '<small>No recent FP513 misses in this view.</small>'}</section>
-    ${w ? `<section class="card stack compact">${ey('All courses · This week')}<h3>${w.n ? homeNum(w.accuracy) + '% on ' + homeNum(w.n) + ' questions' : 'No scored answers yet'}</h3><small>First answer per question this week. ${homeNum(w.minutes)} recorded minutes this week and ${homeNum(w.previousMinutes)} last week.</small>${link('Full analytics and Kaplan scores', "native('analytics')")}</section>` : ''}
+    ${w ? `<section class="card stack compact">${ey('All courses · This week')}<h3>${w.n ? homeNum(w.accuracy) + '% on ' + homeNum(w.n) + ' questions' : 'No scored answers yet'}</h3><small>First answer per question this week. ${homeNum(w.minutes)} recorded minutes this week and ${homeNum(w.previousMinutes)} last week.</small>${link('Kaplan score log', "native('kaplan')")}</section>` : ''}
     ${link('How this works', go('about'), 'help')}`,
   ];
 }

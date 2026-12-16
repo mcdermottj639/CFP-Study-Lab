@@ -151,6 +151,23 @@
     switch (name) {
       case 'dash': case 'modules': case 'analytics': return show(name);
       case 'study': studyFocus(false); return show('study');
+      case 'setup': {
+        // Choose a filter only. Start stays under the learner's control.
+        const mode = document.getElementById('studyMode');
+        if (!mode || !Array.from(mode.options).some(o => o.value === param)) return false;
+        studyFocus(false);
+        show('study');
+        mode.value = param;
+        mode.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }
+      case 'kaplan':
+        show('analytics');
+        requestAnimationFrame(() => {
+          const field = document.getElementById('fp5OffScore');
+          field?.closest('.row')?.scrollIntoView({ block: 'center' });
+        });
+        return true;
       case 'settings': return show('mobile');
       case 'schedule': return show('dash', 'schedCard');
       case 'misses': return show('analytics', 'mistakeList');

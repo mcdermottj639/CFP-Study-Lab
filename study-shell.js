@@ -226,8 +226,54 @@
     if (/^#(study|analytics|mobile|dash)$/.test(hash)) go(hash.slice(1));
   }
 
+  // Keep each native selector, its change handlers and its current choice.
+  // The learner sees only the controls used by the selected activity.
+  function labelSetup() {
+    const setup = byId('studySetup'), mode = byId('studyMode');
+    if (!setup || !mode) return;
+    const row = mode.parentElement;
+    row.classList.add('activityFields');
+    const heading = document.createElement('h2');
+    heading.textContent = 'Set up practice';
+    setup.prepend(heading);
+    const fields = [
+      ['studyMode', 'Activity'], ['studyModule', 'Course'], ['studyModuleNum', 'Module'],
+      ['studySession', 'Which cards'], ['studyTier', 'Exam priority']
+    ];
+    for (const [id, title] of fields) {
+      const el = byId(id);
+      if (!el) continue;
+      const label = document.createElement('label');
+      label.htmlFor = id;
+      label.textContent = title;
+      label.append(el);
+      row.append(label);
+    }
+    const note = document.createElement('p');
+    note.className = 'activityNote';
+    row.append(note);
+    function update() {
+      const flash = ['flash','hard'].includes(mode.value);
+      const form = mode.value === 'fp513a' || mode.value === 'fp513b';
+      const global = typeof GLOBAL_MODES !== 'undefined' && !!GLOBAL_MODES[mode.value];
+      for (const id of ['studyModule','studyModuleNum','studySession','studyTier']) {
+        const label = byId(id)?.closest('label');
+        if (label) label.hidden = id === 'studySession' || id === 'studyTier' ? !flash : (global || form);
+      }
+      note.hidden = !form && !global;
+      note.textContent = form ? 'Select form A or B under Activity. These are app practice forms, separate from Kaplan results.'
+        : 'This activity draws from all courses.';
+    }
+    mode.addEventListener('change', update);
+    // Some original launchers set the value directly before showing Filters.
+    byId('studyBar')?.addEventListener('click', update);
+    byId('tabs')?.addEventListener('click', update);
+    update();
+  }
+
   function start() {
     mountNavigation();
+    labelSetup();
     syncLayout();
     new MutationObserver(syncLayout).observe(root, { attributes: true, attributeFilter: ['class','style','data-theme','data-duo-pose'] });
     addEventListener('resize', syncLayout);

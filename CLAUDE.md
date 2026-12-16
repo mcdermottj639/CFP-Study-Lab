@@ -109,6 +109,12 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.121.1 — phone navigation and study access
+
+- The parent `#studySurface` owns system insets. Do not reapply the same `env(safe-area-inset-bottom)` in the Studio iframe. On the folded 461 × 678 layout this doubled a 34px inset. Keep the upper-right status area clear on entry and after selecting a module. The Studio test emulates the insets across transitions, including Book and seated. A forced class alone cannot test duplicated insets.
+- The Course tab lists nine modules. Selecting one shows a single detail with All modules on a phone, or the selected module alongside the list on a spread. The selected module stays the same across posture changes.
+- Search and Library are separate actions. Library links to the original study controls, review, saved searches, analytics and score log. Activity shortcuts set the existing mode selector and wait for Start. The Study setup shows relevant labeled filters without replacing the native selects. Keep supplemental practice and course attempts separate. No sync, scheduling or scoring changes.
+
 ### v2.121.0 — Studio and the course library
 
 - The installed app still starts at `index.html`. The generated page loads `study-shell.css` before Duo and loads `study-metrics.js` and `study-shell.js` after the original engine. Use the same two-step rebuild described below. The Study Lab overlay is a same-origin modal containing `study-studio.html`, which has its own UI without any copy of the course engine. A missing child or unsupported modal falls back to the course app.
@@ -1622,7 +1628,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.121.0`) on every shippable change so installed apps auto-update
+  (current: `v2.121.1`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.
