@@ -1,5 +1,5 @@
 /* FP Study Lab — service worker (offline support) */
-const VERSION = 'v2.120.4';
+const VERSION = 'v2.122.0';
 const CORE_CACHE = `fpsl-core-${VERSION}`;
 const RUNTIME_CACHE = `fpsl-runtime-${VERSION}`;
 /* Infographics live in an UNVERSIONED cache so large images aren't re-downloaded
@@ -30,6 +30,18 @@ const MEDIA_ASSETS = [
 const CORE_ASSETS = [
   './',
   './index.html',
+  './study-shell.js',
+  './study-learning.js',
+  './study-learning.css',
+  './study-shell.css',
+  './study-fonts.css',
+  './study-studio.html',
+  './study-studio.css',
+  './study-studio.js',
+  './study-metrics.js',
+  './study-data.js',
+  './study-session.js',
+  './study-home.js',
   './manifest.webmanifest',
   './vendor/chart.umd.js',
   './vendor/fonts/dancing-script-latin-700-normal.woff2',
@@ -97,8 +109,14 @@ self.addEventListener('install', (event) => {
     caches.open(CORE_CACHE)
       .then((cache) => Promise.all(CORE_ASSETS.map((u) =>
         fetch(new Request(u, { cache: "reload" }))
-          .then((r) => { if (r && (r.ok || r.type === "opaque")) return cache.put(u, r); })
-          .catch(function(){})
+          .then((r) => {
+            if (!r.ok) throw new Error('Precache failed for ' + u);
+            return cache.put(u, r);
+          })
+          .catch((error) => {
+            // Keep the running worker if a launch dependency fails to install.
+            if (u === './' || u === './index.html' || u.startsWith("./study-")) throw error;
+          })
       )))
       .then(() => caches.open(MEDIA_CACHE))
       .then((cache) => Promise.all(MEDIA_ASSETS.map((u) =>
@@ -116,7 +134,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CORE_CACHE && k !== RUNTIME_CACHE && k !== MEDIA_CACHE)
+          .filter((k) => /^(fpsl-core-|fpsl-runtime-)/.test(k) && k !== CORE_CACHE && k !== RUNTIME_CACHE && k !== MEDIA_CACHE)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -129,17 +147,24 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
+  // An authenticated read is private, never a stale public asset. Leave its
+  // response (including errors) to the calling sync client.
+  if (req.headers.has('authorization') || req.headers.has('apikey')) return;
 
   // Navigations: network-first, fall back to cache, then offline shell.
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && sameOrigin) {
+    // Never send index.html to Studio's frame, even on a partial install.
+    const studio = url.pathname === new URL('./study-studio.html', self.location.href).pathname;
     event.respondWith(
       fetch(req)
         .then((res) => {
+          if (!res.ok) throw new Error('Navigation unavailable');
           const copy = res.clone();
           caches.open(CORE_CACHE).then((c) => c.put(req, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((r) =>
+          r || (studio ? Response.error() : caches.match('./index.html'))))
     );
     return;
   }

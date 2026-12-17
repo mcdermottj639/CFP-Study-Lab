@@ -12,18 +12,20 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const SRC = process.argv[2] || 'src/study-home.src.html';
 const OUT = 'index.html';
-const APP_VERSION = 'v2.120.4';
+const APP_VERSION = 'v2.122.0';
 let html = readFileSync(SRC, 'utf8');
 
 const HEAD = `
 <!-- pwa:head -->
+<link rel="stylesheet" href="study-fonts.css">
+<link rel="stylesheet" href="study-learning.css">
 <link rel="stylesheet" href="coach.css">
 <link rel="stylesheet" href="cfp-search.css">
 <script src="coach-core.js"></script>
 <script src="cfp-search-core.js"></script>
 <script src="fp513-calc.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#d0613a">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -48,7 +50,7 @@ const TOOLKIT = `
     </div>
     <p style="font-size:13px;color:#6b7385;margin:0 0 14px">Connect GitHub auto-sync below to keep your progress backed up and in sync across devices.</p>
     <button id="cfpTkTheme" style="width:100%;padding:12px;border:1px solid #dfe3ee;border-radius:12px;background:#fff;color:#1d2433;font:600 15px system-ui;cursor:pointer;margin-bottom:9px">🌙 Dark mode</button>
-    <button id="cfpTkReset" style="width:100%;padding:11px;border:none;border-radius:12px;background:#fdecea;color:#d6453d;font:600 14px system-ui;cursor:pointer">Reset all progress</button>
+    <button id="cfpTkReset" style="width:100%;padding:11px;border:none;border-radius:12px;background:#fdecea;color:#d6453d;font:600 14px system-ui;cursor:pointer">Reset course progress</button>
     <div id="cfpTkVoiceWrap" style="display:none;margin-top:14px;border-top:1px solid #eef0f6;padding-top:13px">
       <label for="cfpTkVoice" style="display:block;font:600 13.5px system-ui;color:#1d2433;margin-bottom:6px">🔊 Read-aloud voice</label>
       <div style="display:flex;gap:8px">
@@ -99,7 +101,7 @@ const TOOLKIT = `
   $("cfpTkBtn").onclick=open;$("cfpTkClose").onclick=close;
   modal.onclick=function(e){if(e.target===modal)close();};
   $("cfpTkReset").onclick=function(){
-    if(confirm("Erase all saved progress on this device? If GitHub auto-sync is connected, your gist still holds a copy.")){
+    if(confirm("Erase course progress on this device? Studio exercises and drafts stay on this device. A connected backup may restore course records.")){
       localStorage.removeItem(LS);msg.style.color="#d6453d";msg.textContent="Cleared. Reloading…";
       setTimeout(function(){location.reload();},700);
     }
@@ -128,6 +130,9 @@ const TOOLKIT = `
 <script src="cfp-search.js"></script>
 <script src="cfp-review-sync.js"></script>
 <script src="cfp-gist-sync.js"></script>
+<script src="study-metrics.js"></script>
+<script src="study-shell.js"></script>
+<script src="study-learning.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});
@@ -522,6 +527,8 @@ html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="da
 </style>
 `;
 html = html.replace('</head>', FRESH_UI + '</head>');
+// Study Lab styling always precedes the Duo overrides.
+html = html.replace('</head>', '<link rel="stylesheet" href="study-shell.css">\n</head>');
 // iPhone Duo fold layouts load LAST so their pose rules win (v2.115.0)
 html = html.replace('</head>', '<link rel="stylesheet" href="duo.css">\n</head>');
 // Phase 3 Today layout (v2.120.0): kit tiles, space pass, glance card. Loads after duo.css so it wins.
@@ -532,6 +539,12 @@ html = html.replace(
   /<meta name="viewport"[^>]*>/i,
   '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">'
 );
+html = html.replace('<title>CFP Study Home</title>', '<title>CFP Study Lab</title>');
+// The Settings reset and the Backup & tools reset both clear only the
+// original course record. Keep their descriptions consistent.
+html = html.replace('onclick="resetAll()">Reset all progress', 'onclick="resetAll()">Reset course progress')
+  .replace('Erase all progress on this device? (Drive backups are kept.)',
+    'Erase course progress on this device? Studio exercises and drafts stay on this device. A connected backup may restore course records.');
 // 2. head block after first </title>
 html = html.replace(/<\/title>/i, `</title>${HEAD}`);
 // 3. Chart.js -> local vendored copy (offline-first, no CDN)

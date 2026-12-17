@@ -17,11 +17,11 @@ Context for future sessions. Read this before changing anything.
 ## What this is
 An installable, **fully offline** Progressive Web App (PWA) to study for the
 CFP® exam, deployed on GitHub Pages. One single app — no separate sub-apps in
-the UI — plus two long-form **Interactive Readers** reachable from the Modules tab.
+the UI — plus three long-form **Interactive Readers** reachable from the Modules tab.
 
 - **Live URL:** https://mcdermottj639.github.io/CFP-Study-Lab/
 - **Repo:** `mcdermottj639/CFP-Study-Lab` (public — required for free GitHub Pages)
-- **Working branch for the coach release:** `codex/cfp-learning-coach-20261013`. Deploys happen from `main`.
+- **Releases** go through review and deploy from `main`.
 - The app is **standalone/offline**: no external CDNs, no analytics, no backend.
   Progress is saved per-device in `localStorage` key `cfpStudyHome.v1`.
 
@@ -108,6 +108,37 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `normalize`/`merge` carry `parked` only when present (merge(x,x) stays idempotent). Regression test in
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
+
+### v2.122.0 — Full view, interactive readers and cheat sheets
+
+- Full view is the initial mode on every new tab, even if a previous release saved Book or the browser reports a crease. A manual choice is scoped to the current browsing session via `sessionStorage['cfp:duo-mode']`. Settings → Follow fold opts into the existing sensor logic. Explicit URL overrides remain supported. This supersedes the prior default and localStorage behavior.
+- `study-learning.js` and `study-learning.css` are offline dependencies. The app loads them via `scripts/build_index.mjs`. All three interactive references load the same files via `reader-theme.js`. Section selectors and footers keep the original chapter text, bookmarks, search and audio anchors. Keep narration focused on the authored material.
+- Course → Cheat sheet opens the selected module and returns to the same Studio selection. The screen references use the original print renderer as the source of all formulas, rules, traps, tips and term pairs. Preserve Listen and the full print view when filtering or hiding answers. Match any changes to `TAB_MAP` with the reader lookup in `study-learning.js`.
+- FP513 Module 4 uses the original 15-year, $1,000, 4% semiannual bond. The chart and the duration estimate use the same unrounded cash flows. A sheet link carries the course, module and numeric yield. The browser's history entry holds the reader position. The exam check is ungraded. It must never write attempts, edits to the course, grades or sync state.
+- Run `node --test tests/*.test.cjs` with jsdom 26, then the Studio and Duo browser suites with Playwright. Check a cold offline reader, back navigation, printed totals and the right-side status area. The automatic fold tests opt in explicitly. Verify an actual Duo separately.
+
+### v2.121.2 — Library practice setup
+
+- The native course pages are outside the Studio dialog. On a single screen, the header clears the top inset and the study wrapper takes over when starting an activity hides that header. Keep the first card below the sticky Filters bar.
+- On narrow practice forms, Course and Module share one row if they fit. Which cards and Exam priority keep full rows. In Book with a side status strip, Search and the setup heading reserve their own horizontal space, so this setup skips the generic right-page float. Studio, scoring, progress and native selectors are unchanged.
+- Keep `cfp-search.js` after the header markup. It mounts the Search button before Duo moves the header at DOMContentLoaded. Otherwise a cold Book launch can leave Search inside the hidden left page when switching to one page.
+- On narrow phones, a saved exam date keeps the countdown beside the title. Short phones and the Seated lower pane use smaller gaps around full-height touch controls. Reopening Filters during a Book spread puts setup on the left, so its title and Search use the full page width.
+- The Studio browser suite covers Library → Flashcards, selecting a module, the first card and return at 320 × 568, 320 × 620 and 390 × 844 with insets. It checks the countdown, Seated Start button, Book Filters and reopening Search after Book → Single page. These are Chromium layout checks. Verify on physical devices separately.
+
+### v2.121.1 — phone navigation and study access
+
+- The parent `#studySurface` owns system insets. Do not reapply the same `env(safe-area-inset-bottom)` in the Studio iframe. On the folded 461 × 678 layout this doubled a 34px inset. Keep the upper-right status area clear on entry and after selecting a module. The Studio test emulates the insets across transitions, including Book and seated. A forced class alone cannot test duplicated insets.
+- The Course tab lists nine modules. Selecting one shows a single detail with All modules on a phone, or the selected module alongside the list on a spread. The selected module stays the same across posture changes.
+- Search and Library are separate actions. Library links to the original study controls, review, saved searches, analytics and score log. Activity shortcuts set the existing mode selector and wait for Start. The Study setup shows relevant labeled filters without replacing the native selects. Keep supplemental practice and course attempts separate. No sync, scheduling or scoring changes.
+
+### v2.121.0 — Studio and the course library
+
+- The installed app still starts at `index.html`. The generated page loads `study-shell.css` before Duo and loads `study-metrics.js` and `study-shell.js` after the original engine. Use the same two-step rebuild described below. The Study Lab overlay is a same-origin modal containing `study-studio.html`, which has its own UI without any copy of the course engine. A missing child or unsupported modal falls back to the course app.
+- Fresh entry opens Today, unless an active guided session or an in-progress exercise resumes. A specific module, reader, search, coach or Studio deep link wins. `#studio/lesson`, `#studio/quiz`, `#studio/lab`, `#studio/clients`, `#studio/map` and `#studio/progress` go to Studio. `#dash` opens the course plan. Library opens native tools. Studio in that navigation returns to the mounted view. Keep controls reachable when the center fold changes and when the status strip is on the right.
+- `StudyMetrics.snapshot()` reads the existing coach, schedule, course, official attempts and content domains. It returns counts, status and identifiers, excluding saved question text. Use the existing engine for scoring, coach and reader links via `StudyMetrics.action`. The first/later graph groups FP513 non-card keyed attempts by local week. It counts the first answer for each question, then the first retry on each subsequent day. This descriptive trend is distinct from the original retained-objective count. Studio activity never increments course minutes while a native question is obscured. Active media keeps its usual behavior.
+- `study-home.js` renders Today and Progress. `study-data.js` holds 48 original, supplementary objective checks with source URLs, an original illustration and the roadmap. `study-studio.js` covers exercises, diagnostic calculation examples, client practice and simulations. No private data belongs in these files. `study-fonts.css` contains local font data and OFL notices. All dependencies are precached. Authenticated reads bypass the worker cache.
+- `study-session.js` stores extra activity on the device. `cfp:studio:v1` contains the current exercise, draft and inputs, `cfp:studio:stars:v1` contains starred exercise IDs, and `cfp:studio:journal:v1` contains response IDs, choices, confidence and times. These are not part of `cfpStudyHome.v1`, cloud sync, course reset, Friday review, official scores or scheduling. Use only fictional information when practicing client explanations. Search on the full library still uses the original save, matching and review paths.
+- Release checks include `node --test tests/*.test.cjs`, the existing `tests/duo-browser.cjs` and `tests/studio-browser.cjs`. The latter uses an isolated browser, synthetic records, an ephemeral local HTTP server and the actual service worker. Set PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE when installed externally. Verify cold starts, native links, session recovery, offline reload and single-writer reconnect. Check a physical foldable separately. Multi-device reconciliation is a separate project. No change to Gist, private review or their merge semantics in this release.
 
 ### v2.120.4 — private saved-search review
 The enrolled app sends saved question text, keywords, top match labels, record IDs/timestamps and deletions to the private `cfp_review.saved_questions` table. The source is local saved progress. `cfp-review-sync.js` backfills on launch and retries offline work on reconnect, with per-record acknowledgements. The browser has write-only access through `public.cfp_submit_review`. A domain-specific device credential is derived locally from the enrolled private sync ID. Keep the sync ID, credential and question text out of the repository. The schema is in `sql/cfp-review.sql`. The Friday review uses the Supabase administrative connector for reads.
@@ -1613,7 +1644,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.120.1`) on every shippable change so installed apps auto-update
+  (current: `v2.122.0`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.

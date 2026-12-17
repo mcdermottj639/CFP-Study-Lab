@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>CFP Study Home</title>
+<title>CFP Study Lab</title>
 <!-- pwa:head -->
+<link rel="stylesheet" href="study-fonts.css">
+<link rel="stylesheet" href="study-learning.css">
 <link rel="stylesheet" href="coach.css">
 <link rel="stylesheet" href="cfp-search.css">
 <script src="coach-core.js"></script>
 <script src="cfp-search-core.js"></script>
 <script src="fp513-calc.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#d0613a">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -450,6 +452,7 @@ html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="da
   .flash{font-size:22px;padding:22px 20px}
 }
 </style>
+<link rel="stylesheet" href="study-shell.css">
 <link rel="stylesheet" href="duo.css">
 <link rel="stylesheet" href="today-glance.css">
 <script src="today-glance.js" defer></script>
@@ -628,7 +631,7 @@ html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="da
         <label class="small">Daily card goal <input type="number" id="goalCards" min="5" max="200" style="width:80px"></label>
         <label class="small">New cards/day <input type="number" id="newPerDay" min="0" max="999" placeholder="all" style="width:80px"> <span class="muted" style="font-size:11px">(blank/0 = all)</span></label>
         <button class="btn sm" onclick="saveSettings()">Save</button>
-        <button class="btn gray sm" onclick="resetAll()">Reset all progress</button>
+        <button class="btn gray sm" onclick="resetAll()">Reset course progress</button>
       </div>
     </div>
   </section>
@@ -1177,7 +1180,15 @@ function totalHours(){
 /* ====================== DATE UTILS ====================== */
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function daysTo(dstr){const d=new Date(dstr+"T00:00:00");return Math.ceil((d-new Date())/86400000);}
+function daysTo(dstr){
+  if (!dstr) return NaN;
+  const core = window.CFPCoachCore;
+  if (core) return core.gap(core.day(), dstr);
+  // Standalone source or early startup before coach-core loads.
+  const today = new Date();
+  today.setHours(12,0,0,0);
+  return Math.round((new Date(dstr + 'T12:00:00') - today) / 86400000);
+}
 
 /* ====================== TABS ====================== */
 function go(t){
@@ -2934,7 +2945,7 @@ function saveSettings(){
   S.newPerDay = npv===''?0:Math.max(0,parseInt(npv)||0);
   save();renderDash();toast("Settings saved");
 }
-function resetAll(){if(confirm("Erase all progress on this device? (Drive backups are kept.)")){localStorage.removeItem(LS);S=load();initFields();go('dash');toast("Progress reset");}}
+function resetAll(){if(confirm("Erase course progress on this device? Studio exercises and drafts stay on this device. A connected backup may restore course records.")){localStorage.removeItem(LS);S=load();initFields();go('dash');toast("Progress reset");}}
 function initFields(){document.getElementById('examDate').value=S.examDate;document.getElementById('goalCards').value=S.goal;const n=document.getElementById('newPerDay');if(n)n.value=(S.newPerDay?S.newPerDay:'');}
 
 
@@ -3017,7 +3028,7 @@ autoBackup();
     </div>
     <p style="font-size:13px;color:#6b7385;margin:0 0 14px">Connect GitHub auto-sync below to keep your progress backed up and in sync across devices.</p>
     <button id="cfpTkTheme" style="width:100%;padding:12px;border:1px solid #dfe3ee;border-radius:12px;background:#fff;color:#1d2433;font:600 15px system-ui;cursor:pointer;margin-bottom:9px">🌙 Dark mode</button>
-    <button id="cfpTkReset" style="width:100%;padding:11px;border:none;border-radius:12px;background:#fdecea;color:#d6453d;font:600 14px system-ui;cursor:pointer">Reset all progress</button>
+    <button id="cfpTkReset" style="width:100%;padding:11px;border:none;border-radius:12px;background:#fdecea;color:#d6453d;font:600 14px system-ui;cursor:pointer">Reset course progress</button>
     <div id="cfpTkVoiceWrap" style="display:none;margin-top:14px;border-top:1px solid #eef0f6;padding-top:13px">
       <label for="cfpTkVoice" style="display:block;font:600 13.5px system-ui;color:#1d2433;margin-bottom:6px">🔊 Read-aloud voice</label>
       <div style="display:flex;gap:8px">
@@ -3027,7 +3038,7 @@ autoBackup();
       <p style="font-size:11.5px;color:#9aa3b5;margin:8px 0 0;line-height:1.45"><b>On iPhone, keep this on “Automatic.”</b> The app then uses your <b>device default</b> voice — set it in Settings → Accessibility → Spoken Content → <b>Voices → English</b> (download <b>Ava</b> or another Enhanced/Premium voice and tap it to make it the default). iOS doesn’t show Enhanced/Premium labels to web apps and can’t use Siri voices — and forcing a specific voice here often sounds worse than the device default, so the list is mainly for desktop.</p>
     </div>
     <div id="cfpTkMsg" style="font-size:12.5px;color:#1f9d6b;text-align:center;min-height:16px;margin-top:10px"></div>
-    <div style="font-size:11px;color:#9aa3b5;text-align:center;margin-top:8px">CFP Study Home · v2.120.4</div>
+    <div style="font-size:11px;color:#9aa3b5;text-align:center;margin-top:8px">CFP Study Home · v2.122.0</div>
   </div>
 </div>
 <script>
@@ -3068,7 +3079,7 @@ autoBackup();
   $("cfpTkBtn").onclick=open;$("cfpTkClose").onclick=close;
   modal.onclick=function(e){if(e.target===modal)close();};
   $("cfpTkReset").onclick=function(){
-    if(confirm("Erase all saved progress on this device? If GitHub auto-sync is connected, your gist still holds a copy.")){
+    if(confirm("Erase course progress on this device? Studio exercises and drafts stay on this device. A connected backup may restore course records.")){
       localStorage.removeItem(LS);msg.style.color="#d6453d";msg.textContent="Cleared. Reloading…";
       setTimeout(function(){location.reload();},700);
     }
@@ -3097,6 +3108,9 @@ autoBackup();
 <script src="cfp-search.js"></script>
 <script src="cfp-review-sync.js"></script>
 <script src="cfp-gist-sync.js"></script>
+<script src="study-metrics.js"></script>
+<script src="study-shell.js"></script>
+<script src="study-learning.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});

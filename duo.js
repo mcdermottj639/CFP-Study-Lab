@@ -10,7 +10,7 @@
  *   • Folding often fires no resize: listen to the media queries, posture, visualViewport,
  *     visibility, plus a 1s signature poll while visible (only when a fold API exists).
  *   • A manual choice (Settings → Fold layout, or ?duo=book|seated|off|auto) overrides sensors,
- *     so the book view works even with the Safari flags off. Stored in localStorage 'cfp:duo-mode'.
+ *     so the book view works even with the Safari flags off. Stored in sessionStorage 'cfp:duo-mode'.
  *   • html.pf-side-status + --duo-r when the right safe-area inset is the Duo's ~100px icon strip.
  *
  * App (index.html):
@@ -37,11 +37,14 @@
   var IS_DOC = IS_READER || IS_DECK;   // pages that get the contents | text book layout
   var FILE = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
   var POS_KEY = 'cfp:duo-pos:' + FILE, wide = false;   // wide = contents folded away, text across both pages
-  var mode = 'auto';
+  // The unfolded display is a full canvas. Fold sensors are opt-in.
+  // Prior versions saved automatic/manual poses across cold launches.
+  var mode = 'off';
   try {
     var q = (location.search.match(/[?&]duo=(book|seated|off|auto)\b/) || [])[1];
-    if (q) localStorage.setItem(MODE_KEY, q);
-    var saved = localStorage.getItem(MODE_KEY);
+    if (q) mode = q;
+    if (q) sessionStorage.setItem(MODE_KEY, q);
+    var saved = sessionStorage.getItem(MODE_KEY);
     if (/^(book|seated|off|auto)$/.test(saved || '')) mode = saved;
   } catch (e) {}
 
@@ -250,7 +253,7 @@
       var live = area.querySelector('#rev, #calcrev');
       var card = live && live.closest('.card');
       var qh = card && card.querySelector('h3');
-      if (face) { mode = 'flash'; html = '<div class="duo-eyebrow">Flashcard · tap to flip</div><div class="duo-q duo-flip" data-duo-flip="1">' + face.innerHTML + '</div>'; }
+      if (face) { mode = 'flash'; html = '<div class="duo-eyebrow">Flashcard · tap to flip</div><div class="duo-q duo-flip" data-duo-flip="1" role="button" tabindex="0">' + face.innerHTML + '</div>'; }
       else if (qh) {
         mode = 'q'; var stem = card.querySelector('.casebox');
         html = '<div class="duo-eyebrow">' + (live.id === 'calcrev' ? 'Calculation' : 'Question') + '</div>' + (stem ? '<div class="duo-stem casebox">' + stem.innerHTML + '</div>' : '') + '<div class="duo-q">' + qh.innerHTML + '</div>';
@@ -268,7 +271,11 @@
         '<div class="duo-row"><button class="btn" data-duo-fwd="continue">Continue learning →</button><button class="btn gray sm" data-duo-fwd="read">📖 Read</button><button class="btn gray sm" data-duo-fwd="calc">🧮 Calc</button></div>';
     }
     document.body.setAttribute('data-duo-top', mode || 'compass');
-    if (top.__html !== html) { top.__html = html; top.innerHTML = html; top.scrollTop = 0; }
+    if (top.__html !== html) {
+      var keepFocus = mode === 'flash' && document.activeElement === top.querySelector('[data-duo-flip]');
+      top.__html = html; top.innerHTML = html; top.scrollTop = 0;
+      if (keepFocus) top.querySelector('[data-duo-flip]').focus({ preventScroll: true });
+    }
   }
   document.addEventListener('click', function (e) {
     var f = e.target.closest && e.target.closest('[data-duo-flip]'); if (!f) return;
@@ -284,7 +291,7 @@
     var box = document.createElement('div'); box.className = 'duo-settings';
     box.innerHTML = '<div class="small" style="margin-top:12px"><b>Fold layout (iPhone Duo)</b></div>' +
       '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px" id="duoMode">' +
-      [['auto', 'Automatic'], ['book', 'Book (left · right)'], ['seated', 'Top · bottom'], ['off', 'Off']].map(function (o) {
+      [['off', 'Full view'], ['book', 'Book'], ['seated', 'Split'], ['auto', 'Follow fold']].map(function (o) {
         return '<button class="btn sm ' + (mode === o[0] ? '' : 'gray') + '" data-duo-mode="' + o[0] + '">' + o[1] + '</button>';
       }).join('') + '</div><div class="small muted" id="duoDiag" style="margin-top:4px"></div>';
     host.appendChild(box);
@@ -295,7 +302,7 @@
     });
     diag(segments(), posture(), current);
   }
-  function setMode(m) { mode = m; try { localStorage.setItem(MODE_KEY, m); } catch (e) {} decide(); syncBtn(); }
+  function setMode(m) { mode = m; try { sessionStorage.setItem(MODE_KEY, m); } catch (e) {} decide(); syncBtn(); }
   // Visible toggle on the big inner screen: one tap = book (landscape) or top/bottom (portrait).
   function toggleBtn() {
     var b = document.getElementById('duoBtn');
@@ -312,9 +319,14 @@
   function syncBtn() {
     var b = document.getElementById('duoBtn'); if (!b) return;
     var wide = innerWidth > innerHeight;
-    b.textContent = current ? '\u2715 Single page' : (wide ? '\uD83D\uDCD6 Book' : '\u2B12 Split');
+    b.textContent = current ? 'Full view' : (wide ? 'Full › Book' : 'Full › Split');
+    b.setAttribute('aria-label','Switch to ' + (current ? 'Full view' : (wide ? 'Book' : 'Split')));
     b.setAttribute('aria-pressed', String(!!current));
-    b.title = (root.getAttribute('data-duo-diag') || '') + ' \u2014 tap to ' + (current ? 'go back to one page' : (wide ? 'split into two pages at the crease' : 'split top / bottom at the crease'));
+    document.querySelectorAll('[data-duo-mode]').forEach(function (x) {
+      x.classList.toggle('gray', x.dataset.duoMode !== mode);
+      x.setAttribute('aria-pressed', String(x.dataset.duoMode === mode));
+    });
+    b.title = (root.getAttribute('data-duo-diag') || '') + ' \u2014 tap to ' + (current ? 'return to full view' : (wide ? 'split into two pages at the crease' : 'split top / bottom at the crease'));
   }
 
   // ---------- reader + deck layouts: contents on the left page, text on the right ----------

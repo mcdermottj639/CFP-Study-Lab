@@ -830,7 +830,15 @@ function totalHours(){
 /* ====================== DATE UTILS ====================== */
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function daysTo(dstr){const d=new Date(dstr+"T00:00:00");return Math.ceil((d-new Date())/86400000);}
+function daysTo(dstr){
+  if (!dstr) return NaN;
+  const core = window.CFPCoachCore;
+  if (core) return core.gap(core.day(), dstr);
+  // Standalone source or early startup before coach-core loads.
+  const today = new Date();
+  today.setHours(12,0,0,0);
+  return Math.round((new Date(dstr + 'T12:00:00') - today) / 86400000);
+}
 
 /* ====================== TABS ====================== */
 function go(t){
