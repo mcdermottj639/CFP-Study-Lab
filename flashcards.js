@@ -93,7 +93,10 @@
         // every card in scope (course + sub-module), then narrowed by the card filter
         src = filt(CARDS, mod).map(function (c) { return { c: c, i: CARDS.indexOf(c) }; });
         var f = cardFilter();
-        if (f !== 'all' && typeof cardStatus === 'function') {
+        if (f === 'due') {   // lab: FSRS due dates (study-lab.js); without the lab this filter keeps every card
+          var dueT = window.CFPLAB && window.CFPLAB.dueTest && window.CFPLAB.dueTest();
+          if (dueT) src = src.filter(function (x) { return dueT(x.i); });
+        } else if (f !== 'all' && typeof cardStatus === 'function') {
           src = src.filter(function (x) { return cardStatus(x.i) === f; });
         }
       }

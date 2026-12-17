@@ -133,6 +133,9 @@ const TOOLKIT = `
 <script src="study-metrics.js"></script>
 <script src="study-shell.js"></script>
 <script src="study-learning.js"></script>
+<script src="fsrs-core.js"></script>
+<script src="fp513-forecast.js"></script>
+<script src="study-lab.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});

@@ -6,8 +6,9 @@
 (function (root) {
   var HALF = 21, MIN = 8, DAY = 86400000;
   function modOf(a, keyMod) {
-    if (a.lo) { var m = /(\d+)\./.exec(String(a.lo)); if (m) return +m[1]; }
+    // The question's own module wins (integrated-case items belong to Module 9 even though they carry another LO).
     if (a.questionKey && keyMod && keyMod[a.questionKey]) return keyMod[a.questionKey];
+    if (a.lo) { var m = /(\d+)\./.exec(String(a.lo)); if (m) return +m[1]; }
     return 0;
   }
   function forecast(attempts, now, keyMod, mods) {

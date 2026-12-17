@@ -109,6 +109,12 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### Study lab controls (branch `lab/study` only — NOT released, no version bump)
+- `study-lab.js` loads last (after `study-learning.js`, with `fsrs-core.js` and `fp513-forecast.js`; all three in `sw.js` `CORE_ASSETS`). It injects its own CSS and never writes `S`.
+- Today: `#labForecast` card before `#coachHome` — FP513 forecast per module from quiz/coach/calc answers (question key → module via `moduleOf`; flashcard self-grades ignored; under 8 answers shows "not enough data (n)"), with a Start button for the weakest measured module.
+- Settings → Study lab (`#labSettings`, both off by default, stored in `localStorage['cfp:lab:v1']`): "Start FP513 sessions on my weakest measured module" (wraps `CFPCoach.launch`; a hand-picked module/objective in `cfp:fp513-sel` wins) and "FSRS review dates for flashcards" + recall target. FSRS memory is `localStorage['cfp:lab:fsrs:v1']`; SM-2 `gradeCard` output is unchanged. The switch adds a `due` option to `#studySession`, handled in `flashcards.js` `buildDeck()` via `CFPLAB.dueTest()`.
+- Tests: `tests/study-lab.test.cjs` (6, jsdom). Plan and log: `LAB-PLAN.md`.
+
 ### v2.122.0 — Full view, interactive readers and cheat sheets
 
 - Full view is the initial mode on every new tab, even if a previous release saved Book or the browser reports a crease. A manual choice is scoped to the current browsing session via `sessionStorage['cfp:duo-mode']`. Settings → Follow fold opts into the existing sensor logic. Explicit URL overrides remain supported. This supersedes the prior default and localStorage behavior.
