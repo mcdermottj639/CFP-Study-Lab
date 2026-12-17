@@ -250,7 +250,7 @@
       var live = area.querySelector('#rev, #calcrev');
       var card = live && live.closest('.card');
       var qh = card && card.querySelector('h3');
-      if (face) { mode = 'flash'; html = '<div class="duo-eyebrow">Flashcard · tap to flip</div><div class="duo-q duo-flip" data-duo-flip="1">' + face.innerHTML + '</div>'; }
+      if (face) { mode = 'flash'; html = '<div class="duo-eyebrow">Flashcard · tap to flip</div><div class="duo-q duo-flip" data-duo-flip="1" role="button" tabindex="0">' + face.innerHTML + '</div>'; }
       else if (qh) {
         mode = 'q'; var stem = card.querySelector('.casebox');
         html = '<div class="duo-eyebrow">' + (live.id === 'calcrev' ? 'Calculation' : 'Question') + '</div>' + (stem ? '<div class="duo-stem casebox">' + stem.innerHTML + '</div>' : '') + '<div class="duo-q">' + qh.innerHTML + '</div>';
@@ -268,7 +268,11 @@
         '<div class="duo-row"><button class="btn" data-duo-fwd="continue">Continue learning →</button><button class="btn gray sm" data-duo-fwd="read">📖 Read</button><button class="btn gray sm" data-duo-fwd="calc">🧮 Calc</button></div>';
     }
     document.body.setAttribute('data-duo-top', mode || 'compass');
-    if (top.__html !== html) { top.__html = html; top.innerHTML = html; top.scrollTop = 0; }
+    if (top.__html !== html) {
+      var keepFocus = mode === 'flash' && document.activeElement === top.querySelector('[data-duo-flip]');
+      top.__html = html; top.innerHTML = html; top.scrollTop = 0;
+      if (keepFocus) top.querySelector('[data-duo-flip]').focus({ preventScroll: true });
+    }
   }
   document.addEventListener('click', function (e) {
     var f = e.target.closest && e.target.closest('[data-duo-flip]'); if (!f) return;

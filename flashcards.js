@@ -175,11 +175,17 @@
         '</span><span><span class="tag">' + c.m + '</span><span class="tag">' + c.t + '</span> ' +
         '<button id="flagbtn" class="btn sm' + (flagOn ? '' : ' gray') + '" onclick="window._fflag()">' + (flagOn ? '★ Flagged' : '☆ Flag') + '</button></span></div>' +
         controls() +
-        '<div class="flash" id="flashface"><div>' + front +
+        '<div class="flash" id="flashface" role="button" tabindex="0"><div>' + front +
         '<br><span class="small muted" style="margin-top:10px;display:inline-block">' +
           (auto ? '(auto-flip preview — not graded)' : '(tap or press Space to flip)') + '</span></div></div>' +
         '<div id="flashctrl" class="center"></div></div>';
-      document.getElementById('flashface').onclick = flip;
+      var face = document.getElementById('flashface');
+      face.onclick = flip;
+      // Start hides the setup controls after draw(). Move focus off the hidden
+      // button, but never steal it for timed previews or behind an overlay.
+      if (!auto) queueMicrotask(function () {
+        if (face.isConnected && activeCard()) cardControl(face).focus({ preventScroll: true });
+      });
       // Listen button lives OUTSIDE #flashface so tapping it doesn't also flip the card.
       var fc = document.getElementById('flashctrl');
       if (fc) fc.innerHTML = ttsB(front, '🔊 Listen');
@@ -227,13 +233,22 @@
     };
 
     // ---- keyboard shortcuts (active only while a flashcard is on screen) ----
+    function cardControl(face) {
+      // Seated mode hides the original and renders a copy above the hinge.
+      return document.querySelector('body[data-duo-top="flash"] #duoTop [data-duo-flip]') || face;
+    }
+    function activeCard() {
+      if (!document.body.classList.contains('study-focus') || document.getElementById('study').classList.contains('hidden')) return false;
+      if (document.documentElement.matches('.cs-open,.study-open') || document.querySelector('dialog[open]')) return false;
+      var modal = document.getElementById('cfpTkModal');
+      return !modal || !modal.getClientRects().length;
+    }
     if (window._flashKey) document.removeEventListener('keydown', window._flashKey);
     window._flashKey = function (e) {
-      if (document.getElementById('study').classList.contains('hidden')) return;
-      if (!document.getElementById('flashface')) return;
-      var t = e.target && e.target.tagName;
-      if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
-      if (idx >= deck.length) return;
+      if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      var face = document.getElementById('flashface');
+      if (!face || (e.target !== document.body && e.target !== cardControl(face))) return;
+      if (idx >= deck.length || !activeCard()) return;
       if (!flipped) {
         if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
         return;
