@@ -1,14 +1,13 @@
-ran_at: 2026-12-16T01:30:00-05:00
+ran_at: 2026-12-16T22:40:00-05:00
 
-CFP Study Lab, Dec 16: FSRS scheduler built and simulated; fewer reviews at same recall.
+CFP Study Lab, Dec 17: FP513 readiness forecast engine built and tested.
 
-| Measure | Tonight (was SM-2) |
+| Measure | Tonight (was) |
 |---|---|
-| Reviews/day at 0.90 target | 6.95 (was 8.70) |
-| Recall error vs target | 0.014 (was 0.035) |
-| Tests passing | 87/87 (was 81/81) |
-| Forecast topic coverage | 0 (not started) |
+| Tests passing | 103/103 (97/97) |
+| Forecast topic coverage | 9/9 modules, synthetic data (0) |
+| Reviews/day at 0.90 target | 6.95 FSRS (unchanged, SM-2 8.70) |
 
-Kept: new FSRS engine and simulator added; the app does not use them yet. Simulated learner, not your real reviews.
+Kept: forecast engine added, shows "not enough data (n)" under 8 answers; not on screen in the app yet.
 
 Not in your real app yet. Say 'ship it' for the CFP Study Lab in a Claude chat to put it live.
