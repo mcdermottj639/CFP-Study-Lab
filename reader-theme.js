@@ -87,6 +87,16 @@
     };
     gL.appendChild(btn);
 
+    // Only course readers use the lesson controls. Slide decks retain their toolbar.
+    if (/\/fp51[123]-reading\.html$/.test(location.pathname)) {
+      var look = document.createElement('link');
+      look.rel = 'stylesheet';
+      look.href = '../study-learning.css';
+      document.head.appendChild(look);
+      var lens = document.createElement('script');
+      lens.src = '../study-learning.js';
+      document.head.appendChild(lens);
+    }
     // Measure the bar so the sticky tab-nav docks just below it and the initial
     // content clears it (CSS reads --rdrChromeH).
     function sizeBar() {
@@ -94,6 +104,7 @@
       document.documentElement.style.setProperty('--rdrChromeH', h + 'px');
     }
     sizeBar();
+    if (window.ResizeObserver) new ResizeObserver(sizeBar).observe(chrome);
     window.addEventListener('resize', sizeBar);
     window.addEventListener('load', sizeBar);
   }

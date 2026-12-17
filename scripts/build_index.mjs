@@ -12,12 +12,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const SRC = process.argv[2] || 'src/study-home.src.html';
 const OUT = 'index.html';
-const APP_VERSION = 'v2.121.2';
+const APP_VERSION = 'v2.122.0';
 let html = readFileSync(SRC, 'utf8');
 
 const HEAD = `
 <!-- pwa:head -->
 <link rel="stylesheet" href="study-fonts.css">
+<link rel="stylesheet" href="study-learning.css">
 <link rel="stylesheet" href="coach.css">
 <link rel="stylesheet" href="cfp-search.css">
 <script src="coach-core.js"></script>
@@ -131,6 +132,7 @@ const TOOLKIT = `
 <script src="cfp-gist-sync.js"></script>
 <script src="study-metrics.js"></script>
 <script src="study-shell.js"></script>
+<script src="study-learning.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});

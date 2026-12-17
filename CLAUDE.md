@@ -109,6 +109,14 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### v2.122.0 — Full view, interactive readers and cheat sheets
+
+- Full view is the initial mode on every new tab, even if a previous release saved Book or the browser reports a crease. A manual choice is scoped to the current browsing session via `sessionStorage['cfp:duo-mode']`. Settings → Follow fold opts into the existing sensor logic. Explicit URL overrides remain supported. This supersedes the prior default and localStorage behavior.
+- `study-learning.js` and `study-learning.css` are offline dependencies. The app loads them via `scripts/build_index.mjs`. All three interactive references load the same files via `reader-theme.js`. Section selectors and footers keep the original chapter text, bookmarks, search and audio anchors. Keep narration focused on the authored material.
+- Course → Cheat sheet opens the selected module and returns to the same Studio selection. The screen references use the original print renderer as the source of all formulas, rules, traps, tips and term pairs. Preserve Listen and the full print view when filtering or hiding answers. Match any changes to `TAB_MAP` with the reader lookup in `study-learning.js`.
+- FP513 Module 4 uses the original 15-year, $1,000, 4% semiannual bond. The chart and the duration estimate use the same unrounded cash flows. A sheet link carries the course, module and numeric yield. The browser's history entry holds the reader position. The exam check is ungraded. It must never write attempts, edits to the course, grades or sync state.
+- Run `node --test tests/*.test.cjs` with jsdom 26, then the Studio and Duo browser suites with Playwright. Check a cold offline reader, back navigation, printed totals and the right-side status area. The automatic fold tests opt in explicitly. Verify an actual Duo separately.
+
 ### v2.121.2 — Library practice setup
 
 - The native course pages are outside the Studio dialog. On a single screen, the header clears the top inset and the study wrapper takes over when starting an activity hides that header. Keep the first card below the sticky Filters bar.
@@ -1636,7 +1644,7 @@ Everything is local — repo scan for `https://` in served files must stay empty
 
 ## Service worker / versioning / deploy
 - `sw.js` `VERSION` and `build_index.mjs` `APP_VERSION` should be bumped together
-  (current: `v2.121.2`) on every shippable change so installed apps auto-update
+  (current: `v2.122.0`) on every shippable change so installed apps auto-update
   (install does a `cache: 'reload'` fetch; page reloads on `controllerchange`).
 - `sw.js` precaches `CORE_ASSETS` (index, manifest, apps/readers, vendor, icons,
   theme files). Add new shipped assets there.

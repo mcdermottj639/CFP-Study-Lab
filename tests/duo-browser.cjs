@@ -61,8 +61,11 @@ const PROBE = `(() => {
       await c.send('Emulation.setDeviceMetricsOverride', { width: P.width, height: P.height, deviceScaleFactor: 1, mobile: true, displayFeature: P.feature });
       try { await c.send('Emulation.setDevicePostureOverride', { posture: { type: 'folded' } }); } catch (e) {}
     };
+    if (P.feature) await ctx.addInitScript(() => sessionStorage.setItem("cfp:duo-mode", "auto"));
     await emulate();
     await page.goto(base + url + (P.query || ''));
+    // Chromium can reset a pre-navigation posture override during load.
+    await emulate();
     await page.waitForTimeout(1500);
     if (prep) { await page.evaluate(prep); await page.waitForTimeout(700); }
     const res = await page.evaluate(PROBE);
@@ -226,7 +229,7 @@ const PROBE = `(() => {
     const { ctx, page, errs } = await pageAt('open');
     await page.evaluate("document.querySelector('#fp513Today [data-fp5=\"continue\"]').click()"); await page.waitForTimeout(300);
     const id = await page.evaluate('S.coach.active.id');
-    for (const m of ['book', 'seated', 'off', 'book', 'auto']) { await page.evaluate("localStorage.setItem('cfp:duo-mode','" + m + "'); dispatchEvent(new Event('resize'))"); await page.waitForTimeout(250); }
+    for (const m of ['book', 'seated', 'off', 'book', 'auto']) { await page.evaluate(mode => CFPDuo.setMode(mode), m); await page.waitForTimeout(250); }
     assert.equal(await page.evaluate('S.coach.active.id'), id); assert.deepEqual(errs, []); await ctx.close();
   });
   await check('Kaplan access countdown is labelled apart from the CFP exam countdown', async () => {

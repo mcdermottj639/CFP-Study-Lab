@@ -144,6 +144,7 @@ check('fresh launch • responsive navigation • theme • calculators update t
 
 check('answer survives fold, rotation and interruption • repair, explain, retest', async ({ context, page, app }) => {
   await studio(page, app, '#studio/quiz');
+  await page.evaluate(() => CFPDuo.setMode('auto'));
   await app.locator('.choice').first().click();
   await click(app, 'Certain');
   const cdp = await context.newCDPSession(page);
@@ -243,7 +244,7 @@ check('service worker • cold offline open, save, reload, reconnect and merge',
     const required = ['./', './index.html', './study-studio.html', './study-shell.js',
       './study-shell.css', './study-metrics.js', './cfp-search.js', './coach.js',
       './study-fonts.css', './study-studio.css', './study-data.js',
-      './study-studio.js', './study-home.js', './study-session.js'];
+      './study-studio.js', './study-home.js', './study-session.js', './study-learning.js', './study-learning.css'];
     return (await Promise.all(required.map(async k => (await cache.match(k)) ? null : k))).filter(Boolean);
   });
   assert.deepEqual(missing, []);
@@ -422,7 +423,10 @@ check('touch tabs • single safe area • side status • crease and rotation',
     await cdp.send('Emulation.setDeviceMetricsOverride', metrics);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 0, right: 0, bottom: 0, ...insets } });
     await cdp.send('Emulation.setDevicePostureOverride', { posture: { type: expected === 'off' ? 'continuous' : 'folded' } });
-    if (page.url() === 'about:blank') await studio(page, app, '#studio/map');
+    if (page.url() === 'about:blank') {
+      await studio(page, app, '#studio/map');
+      await page.evaluate(() => CFPDuo.setMode('auto'));
+    }
     await pose(page, app, expected);
     await wait(app.locator(side ? 'html.pf-side-status' : 'html:not(.pf-side-status)'));
     const visits = labels.slice();
@@ -791,3 +795,149 @@ check('Exam countdown • header and Studio agree across both DST changes', asyn
     assert.deepEqual(values, [days === null ? '—' : String(days), days]);
   }
 });
+
+check('full canvas stays primary with a folded sensor and legacy preferences', async ({ page, app, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await page.setViewportSize({ width:951, height:676 });
+  await page.addInitScript(() => localStorage.setItem('cfp:duo-mode','book'));
+  await studio(page,app);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width:951, height:676, deviceScaleFactor:1, mobile:true,
+    displayFeature:{orientation:'vertical',offset:475,maskLength:0}
+  });
+  await cdp.send('Emulation.setDevicePostureOverride', { posture:{type:'folded'} });
+  await page.evaluate(() => CFPDuo.decide());
+  await pose(page,app,'off');
+  await verifyLayout(app);
+  await tab(app,'Course');
+  await app.locator('#left .action').nth(3).click();
+  await click(app,'Cheat sheet');
+  await wait(page.locator('.lessonMode .sheet2 .test'));
+  await page.keyboard.press('Escape');
+  await wait(app.locator('.moduleLead'));
+  assert.match(await app.locator('.moduleLead').innerText(), /Valuing securities/);
+  await click(app,'Read lesson');
+  await wait(page.locator('#bondReader'));
+  const chapters = page.locator('.chapterPicker');
+  assert.equal(await chapters.locator('option').count(),12);
+  await chapters.selectOption('10');
+  await wait(page.locator('#tab-formulas.active'));
+  await chapters.selectOption('4');
+  await wait(page.locator('#bondReader'));
+  assert.equal(await page.evaluate(() => CFPDuo.pose()),'');
+  await page.locator('#duoBtn').click();
+  await wait(page.locator('#duoToc'));
+  await page.locator('#duoBtn').click();
+  assert.equal(await page.evaluate(() => CFPDuo.pose()),'');
+});
+
+check('reader to duration sheet and back • same yield, live math, no grades and complete printable content',async ({page})=>{
+  await page.setViewportSize({width:951,height:676});
+  await page.goto(base+'apps/fp513-reading.html#valuation');
+  const price=page.locator('#bondReader .price .number');
+  await wait(price);
+  assert.equal(await price.innerText(),'$848.13');
+  await click(page,'Try par');
+  assert.equal(await price.innerText(),'$1,000.00');
+  await page.locator('#yield').fill('6.5');
+  assert.equal(await price.innerText(),'$762.73');
+  await click(page,'Open cheat sheet');
+  await wait(page.locator('.lessonSheet .formula'));
+  const count=()=>page.evaluate(()=>S.attempts.length);
+  const before=await count();
+  assert.equal(await page.locator('.libraryRows .fact').count(),65);
+  assert.equal(await page.locator('#cheatPrint .ck-trow').count(),42);
+  await page.locator('[data-shock="-50"]').click();
+  assert.match(await page.locator('.precision').innerText(),/\$804\.00/);
+  await page.locator('[data-recall="0"]').click();
+  assert.match(await page.locator('.test').innerText(),/Coupon sets/);
+  await page.locator('[data-recall="2"]').click();
+  assert.match(await page.locator('.test').innerText(),/3\.25%/);
+  await page.locator('.lookup input').fill('Gordon');
+  assert.match(await page.locator('.libraryRows').innerText(),/Gordon/);
+  await page.emulateMedia({media:'print'});
+  assert.equal(await page.locator('.lessonSheet').isVisible(),false);
+  assert.equal(await page.locator('#cheatPrint .ck-trow').last().isVisible(),true);
+  await page.emulateMedia({media:'screen'});
+  assert.equal(await count(),before);
+  await click(page,'Back to reader');
+  await wait(price);
+  assert.equal(await price.innerText(),'$762.73');
+});
+
+check('all course references retain each formula, trap, rule, tip and term',async ({page})=>{
+  await page.goto(base+'index.html#modules');
+  const inventory=await page.evaluate(()=>{
+    const out=[];
+    for(const [course,mods] of Object.entries(TAB_MAP)) for(const mod of Object.keys(mods)) {
+      openCheatSheet(course,+mod);
+      const original=document.querySelectorAll('#cheatPrint :is(.ck-pill,.ck-know li,.ck-traps li,.ck-tips li,.ck-trow)').length;
+      const hits=document.querySelectorAll('.lessonSheet .fact').length;
+      const ok=original===hits && hits>0 && document.querySelector('#cheatWrap').scrollWidth<=innerWidth+1;
+      out.push([course,mod,original,hits,ok]);
+      closeCheatSheet();
+    }
+    return out;
+  });
+  assert.equal(inventory.length,25);
+  assert.deepEqual(inventory.filter(r=>!r[4]),[]);
+  for(const [id,tab] of [['fp511','tvm'],['fp512','property'],['fp513','markets']]) {
+    await page.goto(base+'apps/'+id+'-reading.html#'+tab);
+    const panel=page.locator(':is(.section-panel,.panel).active');
+    await wait(panel.locator('.lessonNav select'));
+    await panel.locator('.lessonNav select').selectOption('1');
+    assert.equal(await page.evaluate(()=>document.activeElement.tabIndex),-1);
+    await panel.locator('.lessonFoot [data-sheet]').nth(1).click();
+    await wait(page.locator('.lessonSheet .reference'));
+    assert.match(await page.locator('.reference .label').innerText(),new RegExp(id,'i'));
+    await click(page,'Back to reader');
+    await wait(panel.locator('.lessonNav select'));
+    assert.match(page.url(),new RegExp('#'+tab+'$'));
+  }
+});
+
+check('reader and sheet avoid the upper-right status strip and fit folded and open widths',async({page,context})=>{
+  const cdp=await context.newCDPSession(page);
+  for(const [width,right] of [[320,0],[390,0],[461,100],[951,104],[1280,0]]) {
+    await page.setViewportSize({width,height:676});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{right}});
+    await page.goto(base+'apps/fp513-reading.html#lo-4.1.1');
+    await wait(page.locator('#bondReader'));
+    const safe=async(selector)=>page.evaluate(({selector,right})=>{
+      const bound=innerWidth-right;
+      return [...document.querySelectorAll(selector)].filter(b=>{
+        const box=b.getBoundingClientRect();
+        return box.height && box.top<110 && box.bottom>0 && box.right>bound+1;
+      }).map(b=>b.outerHTML.slice(0,110));
+    },{selector,right});
+    assert.deepEqual(await safe('#rdrChrome button,#rdrChrome a,#bondReader button'),[]);
+    assert.ok(await page.locator('#bondReader').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await click(page,'Open cheat sheet');
+    await wait(page.locator('.lessonSheet'));
+    assert.deepEqual(await safe('.cheatTools button'),[]);
+    assert.ok(await page.locator('#cheatWrap').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+});
+
+check('offline reading • price chart, sheet practice and reader return remain available', async ({ page, context }) => {
+  await page.goto(base + 'prime.html');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  disconnected = true;
+  await context.setOffline(true);
+  const response = await page.goto(base + 'apps/fp513-reading.html#valuation');
+  assert.ok(response.fromServiceWorker());
+  await wait(page.locator('#yield'));
+  await page.locator('#yield').fill('3.5');
+  await click(page, 'Open cheat sheet');
+  await wait(page.locator('.lessonSheet .formula'));
+  assert.match(await page.locator('.formula').innerText(), /3\.50%/);
+  await page.locator('[data-shock="50"]').click();
+  assert.match(await page.locator('.precision').innerText(), /\$1,000\.00/);
+  await click(page,'Back to reader');
+  await wait(page.locator('#yield'));
+  assert.equal(await page.locator('#yield').inputValue(),'3.5');
+},true);
