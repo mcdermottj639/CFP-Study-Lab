@@ -237,11 +237,11 @@ function native(name, param) {
 function toolsRow() {
   return (
     B(
-      icon('map') + '<span>Book</span>',
+      icon('map') + '<span>' + (document.documentElement.dataset.pose !== 'off' ? 'Full view' : innerWidth > innerHeight ? 'Full › Book' : 'Full › Split') + '</span>',
       'host()?.toggleDuo()',
       'fold',
       '',
-      'aria-label="Toggle Book or single page"',
+      'aria-label="Switch between Full view and Book or Split"',
     ) +
     I('search', 'Search full library', "native('search')") +
     B(
@@ -258,7 +258,7 @@ function duoTools() {
 }
 function moduleTools(num) {
   return `<section class="grid moduleTools">${B('Read lesson', `native('read',${num})`, 'btn primary', 'lesson')}${B('Course questions', `native('practice',${num})`, 'btn', 'quiz')}
- ${B('Module resources', `native('hub',${num})`, 'btn', 'stack')}${B('Module results', `native('evidence',${num})`, 'btn', 'progress')}</section>`;
+ ${B('Cheat sheet', `native('sheet',${num})`, 'btn', 'map')}${B('Module resources', `native('hub',${num})`, 'btn', 'stack')}${B('Module results', `native('evidence',${num})`, 'btn', 'progress')}</section>`;
 }
 function checkTools(k) {
   return `<div class="grid">${B('Read lesson', `native('read','${k}')`, 'btn', 'lesson')}${B('Course practice', `native('practice','${k}')`, 'btn', 'quiz')}</div><small>These quick checks stay on this device. Course practice uses your existing question bank and scoring.</small>`;

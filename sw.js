@@ -1,5 +1,5 @@
 /* FP Study Lab — service worker (offline support) */
-const VERSION = 'v2.121.2';
+const VERSION = 'v2.122.0';
 const CORE_CACHE = `fpsl-core-${VERSION}`;
 const RUNTIME_CACHE = `fpsl-runtime-${VERSION}`;
 /* Infographics live in an UNVERSIONED cache so large images aren't re-downloaded
@@ -31,6 +31,8 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './study-shell.js',
+  './study-learning.js',
+  './study-learning.css',
   './study-shell.css',
   './study-fonts.css',
   './study-studio.html',

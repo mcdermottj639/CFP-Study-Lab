@@ -86,6 +86,13 @@
       } else doc.style.removeProperty(key);
     }
     doc.dataset.pose = pose;
+    for (const button of doc.querySelectorAll('.fold')) {
+      const label = pose === 'off' ? (innerWidth > innerHeight ? 'Book' : 'Split') : 'Full view';
+      const span = button.querySelector('span');
+      if (span) span.textContent = pose === 'off' ? 'Full › ' + label : label;
+      button.setAttribute('aria-label', 'Switch to ' + label);
+      button.title = 'Switch to ' + label;
+    }
   }
 
   function remember(route, replace = false) {
@@ -195,6 +202,10 @@
     try { if (name) ok = !!window.StudyMetrics?.action(name, param); }
     catch (_) { ok = false; }
     if (reading && ok) return true;
+    if (ok && name === 'sheet' && byId('cheatWrap')?.classList.contains('lessonMode')) {
+      byId('cheatWrap').addEventListener('lessonClosed', () => present('map'), { once:true });
+      return true;
+    }
     if (reading) hide();
     if (ok && name && !['search','saved','resume'].includes(name)) {
       window.scrollTo(0, 0);
