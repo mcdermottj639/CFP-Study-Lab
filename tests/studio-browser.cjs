@@ -615,6 +615,16 @@ check('Seated • Flashcards Start clears the bottom tabs without scrolling', as
   const start = await page.locator('#startBtn').boundingBox();
   const tabs = await page.locator('#tabs').boundingBox();
   assert.ok(start.height >= 44 && start.y + start.height <= tabs.y);
+  await page.locator('#startBtn').press('Enter');
+  const upper = page.locator('#duoTop [data-duo-flip]');
+  await wait(upper);
+  assert.ok(await upper.evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Space');
+  await wait(page.locator('#flashctrl .confbtns'));
+  assert.equal(await page.evaluate(() => S.attempts.length), 0);
+  assert.ok(await upper.evaluate(el => el === document.activeElement));
+  await page.keyboard.press('3');
+  assert.equal(await page.evaluate(() => S.attempts.length), 1);
 });
 
 check('Book • Flashcards search sits beside the status strip within the right page', async ({ page, app, context }) => {
@@ -659,4 +669,125 @@ check('Book • reopening Filters uses the left page for the title and Search', 
   }
   await page.locator('#csBar').tap();
   await wait(page.locator('#csModal.on'));
+});
+
+async function openFlashSetup(page, app, suffix = '') {
+  await studio(page, app, suffix);
+  if (suffix === '?duo=book') await pose(page, app, 'book');
+  await click(app, 'Library and settings');
+  await click(app.locator('#menu'), 'Flashcards');
+  await wait(page.locator('#studySetup'));
+}
+
+const activeId = page => page.evaluate(() => document.activeElement.id);
+for (const [width, height, book] of [[1440, 900, false], [320, 568, false], [1114, 720, true]]) {
+  check('Flashcards • keyboard navigation never records a grade at ' + width, async ({ page, app, context }) => {
+    await page.setViewportSize({ width, height });
+    if (book) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true,
+        displayFeature: { orientation: 'vertical', offset: 540, maskLength: 34 } });
+      await cdp.send('Emulation.setDevicePostureOverride', { posture: { type: 'folded' } });
+    }
+    await openFlashSetup(page, app, book ? '?duo=book' : '');
+    const progress = () => page.evaluate(() => [S.attempts, S.cards]);
+    const original = await progress();
+    await page.locator('#startBtn').click();
+    await wait(page.locator('#flashface'));
+    await page.locator('#studyBar button').press('Enter');
+    await wait(page.locator('#studySetup'));
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await progress(), original);
+    assert.equal(await page.locator('#flashctrl .confbtns').count(), 0);
+
+    for (const key of ['Enter', 'Space', 'Escape']) {
+      await page.locator('#csBar').press('Enter');
+      assert.equal(await activeId(page), 'csInput');
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await page.evaluate(() => document.activeElement.closest('#csModal') !== null));
+      await page.keyboard.press('Tab');
+      assert.equal(await activeId(page), 'csInput');
+      await page.locator('#csClose').press(key);
+      assert.equal(await page.locator('#csModal.on').count(), 0);
+      assert.equal(await activeId(page), 'csBar');
+    }
+    assert.deepEqual(await progress(), original);
+    assert.equal(await page.locator('#flashctrl .confbtns').count(), 0);
+
+    await page.locator('#startBtn').click();
+    await wait(page.locator('#flashface'));
+    assert.equal(await activeId(page), 'flashface');
+    await page.keyboard.down('Space');
+    await page.keyboard.down('Space'); // Holding Space must not both reveal and grade.
+    await page.keyboard.up('Space');
+    assert.equal(await page.locator('#flashctrl .confbtns').count(), 1);
+    assert.deepEqual(await progress(), original);
+    await page.keyboard.press('3');
+    assert.deepEqual(await page.evaluate(() => [S.attempts.length, Object.keys(S.cards).length]), [1, 1]);
+  });
+}
+
+check('Search • focus returns after a Book to single-screen transition', async ({ context, page, app }) => {
+  await page.setViewportSize({ width: 1114, height: 720 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1114, height: 720, deviceScaleFactor: 1, mobile: true,
+    displayFeature: { orientation: 'vertical', offset: 540, maskLength: 34 } });
+  await cdp.send('Emulation.setDevicePostureOverride', { posture: { type: 'folded' } });
+  await openFlashSetup(page, app, '?duo=book');
+  await page.locator('#csBar').press('Enter');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await cdp.send('Emulation.setDevicePostureOverride', { posture: { type: 'continuous' } });
+  await page.waitForFunction(() => !document.documentElement.dataset.duoPose);
+  await page.keyboard.press('Escape');
+  assert.equal(await activeId(page), 'csBar');
+  await page.keyboard.press('Enter');
+  assert.equal(await activeId(page), 'csInput');
+});
+
+check('Search • input before indexing, compact hint, failed write and retry', async ({ page, app }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openFlashSetup(page, app);
+  const firstOpen = await page.evaluate(() => {
+    const build = CFPSearchCore.buildIndex;
+    let builds = 0;
+    CFPSearchCore.buildIndex = docs => { builds++; return build(docs); };
+    document.getElementById('csBar').click();
+    return [builds, document.activeElement.id];
+  });
+  assert.deepEqual(firstOpen, [0, 'csInput']);
+  const input = page.locator('#csInput');
+  assert.ok(await input.evaluate(el => el.scrollHeight <= el.clientHeight));
+  await page.evaluate(() => { window.originalSave = window.save; window.save = () => { throw Error('quota'); }; });
+  await input.fill('What is DV01?');
+  await page.keyboard.press('Escape');
+  assert.equal(await input.inputValue(), 'What is DV01?');
+  assert.equal(await page.locator('#csModal.on').count(), 1);
+  assert.match(await page.locator('#csSaveStatus').textContent(), /retry/);
+  assert.equal(await activeId(page), 'csInput');
+  await page.evaluate(() => { window.save = window.originalSave; });
+  await page.keyboard.press('Escape');
+  assert.equal(await activeId(page), 'csBar');
+  assert.equal(await page.locator('#csModal.on').count(), 0);
+  assert.deepEqual(await page.evaluate(() => S.stuckQs.map(q => q.text)), ['What is DV01?']);
+});
+
+check('Exam countdown • header and Studio agree across both DST changes', async ({ context, page, app }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTimezoneOverride', { timezoneId: 'America/New_York' });
+  await openFlashSetup(page, app);
+  for (const [now, exam, days] of [
+    ['2027-03-13T23:30:00-05:00', '2027-03-16', 3],
+    ['2027-11-07T00:30:00-04:00', '2027-11-09', 2],
+    ['2027-02-01T10:30:00-05:00', '2027-02-04', 3],
+    ['2027-02-01T10:30:00-05:00', '', null],
+    ['2027-02-01T10:30:00-05:00', '2027-02-01', 0]
+  ]) {
+    await page.clock.setFixedTime(new Date(now));
+    const values = await page.evaluate(date => {
+      S.examDate = date;
+      renderDash();
+      return [document.getElementById('countDays').textContent, StudyMetrics.snapshot().examDays];
+    }, exam);
+    assert.deepEqual(values, [days === null ? '—' : String(days), days]);
+  }
 });

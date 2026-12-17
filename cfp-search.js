@@ -36,6 +36,7 @@
   var ix = null, readersLoaded = false, readersPending = null, docsBase = null;
   var st = { q: '', paste: false, off: {}, course: 'ALL', view: 'results', cur: null, stuckId: null, last: null };
   var modal, input, body, countEl, saving;
+  var returnFocus, isolated = [];
 
   // ---------------------------------------------------------------- data → docs
   // CARDS/MCQ/CALCGEN/MODMETA are top-level consts in the app script (global lexical scope, not window.*)
@@ -113,14 +114,14 @@
   var NAV_ONLY = /^jump to a learning objective/i;
   function cleanTitle(s) { return C.plain(s).replace(/[−+☆★]\s*$/, '').replace(/\s*[−+☆★]\s*$/, '').trim(); }
 
-  function ensureIndex(cb) {
-    if (!docsBase) docsBase = baseDocs();
-    if (!ix) ix = C.buildIndex(docsBase);
-    if (!readersLoaded) loadReaders().then(function (rd) {
-      ix = C.buildIndex(docsBase.concat(rd));
-      if (modal && modal.classList.contains('on')) run();
+  function ensureIndex() {
+    if (ix) return;
+    docsBase = baseDocs();
+    ix = C.buildIndex(docsBase);
+    loadReaders().then(function (rd) {
+      if (rd.length) ix = C.buildIndex(docsBase.concat(rd));
+      if (modal && modal.classList.contains('on') && st.view !== 'detail') run();
     });
-    if (cb) cb();
   }
 
   // ---------------------------------------------------------------- UI shell
@@ -129,16 +130,17 @@
     var bar = document.createElement('button');
     bar.id = 'csBar'; bar.type = 'button';
     bar.innerHTML = '<span class="cs-mag">🔍</span><span class="cs-ph">Search or paste a question</span>';
-    bar.onclick = function () { open(''); };
+    bar.onclick = function () { open('', { opener: bar }); };
     hdr.parentNode.insertBefore(bar, hdr.nextSibling);   // sibling, not child: the Duo short-screen header is a no-wrap row
   }
   function buildModal() {
     modal = document.createElement('div'); modal.id = 'csModal';
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-label', 'Search');
+    modal.setAttribute('aria-modal', 'true'); modal.tabIndex = -1;
     modal.innerHTML =
       '<div class="cs-panel">' +
         '<div class="cs-top">' +
-          '<textarea id="csInput" rows="1" placeholder="Search a term — or paste the whole question" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>' +
+          '<textarea id="csInput" rows="1" aria-label="Search a term or paste a question" placeholder="Search or paste" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>' +
           '<button class="cs-x" id="csClear" aria-label="Clear" title="Clear">⌫</button>' +
           '<button class="cs-x" id="csClose" aria-label="Close" title="Close">✕</button>' +
         '</div>' +
@@ -163,8 +165,20 @@
     // move the row under your finger between touch and click.
     input.addEventListener('focus', function () { st.small = false; grow(); });
     body.addEventListener('scroll', function () { if (!st.small && body.scrollTop > 24 && C.looksPasted(input.value)) { st.small = true; if (document.activeElement === input) input.blur(); grow(); } }, { passive: true });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !C.looksPasted(input.value)) { e.preventDefault(); input.blur(); } });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('on')) close(); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && !e.shiftKey && !C.looksPasted(input.value)) { e.preventDefault(); modal.focus({ preventScroll: true }); } });
+    document.addEventListener('keydown', function (e) {
+      if (!modal.classList.contains('on') || e.defaultPrevented || e.isComposing) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      // Results and Saved replace their controls, so find the current ends.
+      var controls = Array.from(modal.querySelectorAll('button,textarea,input,a[href],[tabindex="0"]'))
+        .filter(function (el) { return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length; });
+      var first = controls[0], last = controls[controls.length - 1], active = document.activeElement;
+      if (first && (!modal.contains(active) || active === modal || active === (e.shiftKey ? first : last))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    });
     renderCourses();
   }
   // A pasted question gets room while editing; once you're reading results it shrinks to ~2 lines.
@@ -184,16 +198,41 @@
   function open(q, opts) {
     opts = opts || {};
     if (!modal) buildModal();
-    ensureIndex();
+    if (modal.classList.contains('on')) {
+      if (!saving.commit()) return;
+    } else {
+      // Remember only the elements we disable. Other overlays can own inert regions.
+      returnFocus = opts.opener || document.activeElement;
+      isolated = Array.from(document.body.children).filter(function (el) {
+        return el !== modal && !el.inert && !el.matches('script,style');
+      });
+      isolated.forEach(function (el) { el.inert = true; });
+    }
     modal.classList.add('on'); document.documentElement.classList.add('cs-open');
     if (q != null) { input.value = q; saving.changed(); }
     if (opts.course) { st.course = opts.course; renderCourses(); }
     st.view = opts.view || 'results'; grow(); run();
-    if (!q && !opts.noFocus) setTimeout(function () { input.focus(); }, 60);
+    if (!q && !opts.noFocus) input.focus();
+    else modal.focus({ preventScroll: true });
+    // Paint the empty panel and focus the field before warming the index.
+    // A quick paste or save can still build it immediately via run().
+    if (!ix && window.requestAnimationFrame) requestAnimationFrame(function () {
+      setTimeout(function () { if (modal.classList.contains('on')) ensureIndex(); }, 0);
+    });
   }
   function close() {
-    if (!saving.commit()) return;
+    if (!modal || !modal.classList.contains('on')) return;
+    if (!saving.commit()) { input.focus(); return; }
     modal.classList.remove('on'); document.documentElement.classList.remove('cs-open');
+    isolated.forEach(function (el) { el.inert = false; });
+    isolated = [];
+    // The original control can disappear when switching Duo layouts.
+    var trigger = returnFocus;
+    if (!trigger || !trigger.isConnected || trigger === document.body || !trigger.getClientRects().length) {
+      trigger = document.getElementById('csBar');
+    }
+    returnFocus = null;
+    if (trigger) trigger.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- search
@@ -202,7 +241,8 @@
     if (q !== st.q) { st.off = {}; st.stuckId = null; }
     st.q = q; st.paste = C.looksPasted(q);
     if (st.view === 'detail') st.view = 'results';
-    if (!q || q.length < 2 || !ix) { st.terms = []; st.last = null; render(); return; }
+    if (!q || q.length < 2) { st.terms = []; st.last = null; render(); return; }
+    ensureIndex();
     var res;
     if (st.paste) {
       var kt = C.keyTerms(ix, q, 10);
