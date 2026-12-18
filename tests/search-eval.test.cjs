@@ -76,6 +76,16 @@ if (process.argv.includes('--score')) {
     assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
     ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
   });
+  // A broad chapter title also labels coupon and downside-risk items. Match the
+  // question stem so incidental wording in an incorrect answer cannot pass.
+  test('convertible valuation: a worked equity conversion example appears in Best match', { todo: 'Tracked search miss: companion debt facts outrank the requested calculation' }, async () => {
+    const C = require(path.join(root, 'cfp-search-core.js')), ix = C.buildIndex(await appIndex());
+    const prompt = 'A utility has issued convertible debt. A pension fund tracks its credit rating, call date, and after-tax yield for a quarterly risk report. A holder of a $2,000 note may exchange it for common shares at $40 per share. The stock now sells at $46. What is the conversion value today?';
+    const hits = C.search(ix, { terms: C.keyTerms(ix, prompt, 10) }, { paste: true, typeWeight: C.typeWeight(C.pasteKind(prompt)) }).hits;
+    const rank = hits.findIndex(({doc}) => doc.type === 'mcq' &&
+      /(?:what is|calculate|compute)[^.?!]*conversion value/i.test(C.plain(doc.text).split('?')[0])) + 1;
+    assert.ok(rank > 0 && rank <= 5, 'worked conversion-value MCQ ranked ' + rank);
+  });
   test('the yardstick holds no copied question text: none of its cases is in the question bank', async () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')).cases.forEach((c) => {
