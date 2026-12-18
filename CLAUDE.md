@@ -111,9 +111,9 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
 
 ### Study lab controls (branch `lab/study` only — NOT released, no version bump)
 - `study-lab.js` loads last (after `study-learning.js`, with `fsrs-core.js` and `fp513-forecast.js`; all three in `sw.js` `CORE_ASSETS`). It injects its own CSS and never writes `S`.
-- Today: `#labForecast` card before `#coachHome` — FP513 forecast per module from quiz/coach/calc answers (question key → module via `moduleOf`; flashcard self-grades ignored; under 8 answers shows "not enough data (n)"), with a Start button for the weakest measured module.
+- Today: `#labForecast` card before `#coachHome` — FP513 forecast per module from quiz/coach/calc answers (question key → module via `moduleOf`; flashcard self-grades ignored; under 8 different questions shows "not enough data (n)"), with a Start button for the weakest measured module. Since Dec 18: each module row opens its learning objectives (question key → `q.lo`, floor 4 questions), a 7-day change chip (`FP513FORECAST.trend`, computed from the answers' own dates, nothing stored), the Start button also passes the module's weakest measured objective as `lo`, and with FSRS on a "N flashcards due for review" line whose Review button starts the real flashcard runner with the `due` filter. Forecast half-life is 10 days (chosen on `lab/sim-forecast.cjs`).
 - Settings → Study lab (`#labSettings`, both off by default, stored in `localStorage['cfp:lab:v1']`): "Start FP513 sessions on my weakest measured module" (wraps `CFPCoach.launch`; a hand-picked module/objective in `cfp:fp513-sel` wins) and "FSRS review dates for flashcards" + recall target. FSRS memory is `localStorage['cfp:lab:fsrs:v1']`; SM-2 `gradeCard` output is unchanged. The switch adds a `due` option to `#studySession`, handled in `flashcards.js` `buildDeck()` via `CFPLAB.dueTest()`.
-- Tests: `tests/study-lab.test.cjs` (6, jsdom). Plan and log: `LAB-PLAN.md`.
+- Tests: `tests/study-lab.test.cjs` (9, jsdom), `tests/fp513-forecast.test.cjs` (10). Plan and log: `LAB-PLAN.md`.
 
 ### v2.122.0 — Full view, interactive readers and cheat sheets
 

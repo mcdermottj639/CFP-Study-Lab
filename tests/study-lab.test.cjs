@@ -58,7 +58,7 @@ test('forecast from real-shaped answers: weakest module named, thin module flagg
   assert.equal(r[1].label, 'not enough data (5)'); assert.ok(r[2].p < r[3].p);
   const el = a.$('#labForecast');
   assert.match(el.textContent, /Weakest: Module 3 · \d+%/); assert.match(el.textContent, /3 of 9 modules measured/);
-  assert.ok(el.querySelector('.lab-row.weak .lab-m').textContent === 'M3');
+  assert.ok(el.querySelector('.lab-mod.weak .lab-m').textContent === 'M3');
   el.querySelector('[data-lab="start"]').click();
   assert.equal(a.eval('S.coach.active.focus.course'), 'FP513'); assert.equal(a.eval('+S.coach.active.focus.mod'), 3);
   assert.ok(a.eval('S.coach.active.steps.filter(x => x.q).every(x => x.q.m === "FP513")'));
@@ -113,4 +113,54 @@ test('Due filter builds the flashcard deck from FSRS-due cards only; Settings sh
   box.querySelector('#labTarget').value = '0.8'; box.querySelector('#labTarget').dispatchEvent(new a.w.Event('change', { bubbles: true }));
   assert.equal(a.eval('CFPLAB.cfg().target'), 0.8); assert.match(a.$('#labStat').textContent, /FSRS at 80%/);
   assert.deepEqual(a.errors, []);
+});
+
+const SEED_LO = `window.seedLo = (lo, n, right, ageDays) => { const qs = MCQ.filter(q => q.m === 'FP513' && q.lo === lo && moduleOf(q) !== 9).slice(0, n);
+  qs.forEach((q, i) => S.attempts.push({ mod: 'FP513', domain: q.d, topic: q.t, correct: i < right ? 1 : 0, conf: null, ts: Date.now() - (ageDays || 0) * 86400000 - 3600000, src: 'mcq', questionKey: mcqKey(q) })); return qs.length; };`;
+
+test('objective forecast: all 48 objectives reachable from question keys; weakest objective shown and started', async () => {
+  const a = await open(LEGACY); a.eval(SEED_LO);
+  const cov = a.eval(`(() => { const kl = CFPLAB.keyLo(), ids = {}; Object.keys(kl).forEach(k => ids[kl[k]] = 1); const los = CFPLAB.forecastLO();
+    return { los: los.length, reach: los.filter(l => ids[l.id]).length, titled: los.filter(l => l.title && l.mod >= 1 && l.mod <= 8).length }; })()`);
+  assert.equal(cov.los, 48); assert.equal(cov.reach, 48); assert.equal(cov.titled, 48);
+  const los = a.eval(`JSON.stringify(FP513COURSE.LOS.filter(l => (l.mod || l[1]) === 4).map(l => l.id || l[0]))`), [l1, l2] = JSON.parse(los);
+  const n1 = a.eval(`seedLo(${JSON.stringify(l1)}, 6, 1)`), n2 = a.eval(`seedLo(${JSON.stringify(l2)}, 6, 6)`);
+  assert.ok(n1 >= 4 && n2 >= 4, 'fixture has enough questions per objective');
+  a.eval('save(); go("dash")');
+  const before = a.eval('JSON.stringify(S)'); a.eval('CFPLAB.render()');
+  const el = a.$('#labForecast');
+  assert.match(el.querySelector('#labWeakLo').textContent, new RegExp('Weakest objective: ' + l1.replace(/\./g, '\\.')));
+  assert.equal(el.querySelectorAll('.lab-mod').length, 9); assert.equal(el.querySelectorAll('.lab-lo').length, 48);
+  assert.equal(el.querySelector('.lab-mod[data-mod="4"] .lab-lo.weak .lab-n b').textContent, l1.replace(/^LO /, ''));
+  assert.match(el.querySelector('#labCover').textContent, /1 of 9 modules measured · 2 of 48 objectives/);
+  assert.match(el.querySelector('.lab-mod[data-mod="9"]').textContent, /no objectives of its own/);
+  assert.doesNotMatch(el.textContent, /NaN|undefined/);
+  assert.equal(a.eval('JSON.stringify(S)'), before, 'rendering the forecast writes nothing to saved progress');
+  el.querySelector('[data-lab="start"]').click();
+  assert.equal(a.eval('+S.coach.active.focus.mod'), 4); assert.equal(a.eval('S.coach.active.focus.lo'), l1);
+  assert.equal(a.eval('S.coach.active.steps.filter(x => x.q)[0].q.lo'), l1, 'the session opens on the weakest objective');
+  assert.deepEqual(a.errors, []);
+});
+
+test('trend: a module that improved over the last week shows the change; no change is invented without history', async () => {
+  const a = await open(LEGACY); a.eval(SEED);
+  a.eval(`(() => { const qs = MCQ.filter(q => q.m === 'FP513' && moduleOf(q) === 2).slice(0, 30), at = (q, ok, d) => S.attempts.push({ mod: 'FP513', correct: ok, ts: Date.now() - d * 86400000, src: 'mcq', questionKey: mcqKey(q) });
+    qs.slice(0, 15).forEach((q, i) => at(q, i < 5 ? 1 : 0, 10)); qs.slice(15).forEach(q => at(q, 1, 1)); seed(5, 12, 9); save(); go("dash"); })()`);
+  const t = JSON.parse(a.eval('JSON.stringify(CFPLAB.trend())'));
+  assert.ok(t[1].delta > 0.1); assert.equal(t[4].delta, null);
+  assert.match(a.$('#labForecast .lab-mod[data-mod="2"] .lab-d.up').textContent, /▲ \+\d+/);
+  assert.equal(a.$('#labForecast .lab-mod[data-mod="5"] .lab-d'), null);
+});
+
+test('FSRS on: Today shows the due count and Review starts a deck of exactly the due cards; off shows nothing', async () => {
+  const off = await open(LEGACY); assert.equal(off.$('#labForecast .lab-due'), null);
+  const a = await open(LEGACY, { 'cfp:lab:v1': JSON.stringify({ fsrs: true, target: 0.9 }) });
+  a.eval(`(() => { const d = new Date(Date.now() - 40 * 86400000), p = n => (n < 10 ? '0' : '') + n, last = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    [10, 300, 601].forEach(i => { S.cards['c' + i] = { ease: 2.5, intj: 6, reps: 2, lapses: 0, due: 'x', last: last }; }); gradeCard(603, 2); save(); go("dash"); })()`);
+  const due = a.$('#labForecast .lab-due'); assert.ok(due); assert.match(due.textContent, /3 flashcards due for review · FSRS at 90% recall, 4 graded/);
+  const cards = a.eval('JSON.stringify(S.cards)');
+  due.querySelector('[data-lab="due"]').click();
+  assert.deepEqual(JSON.parse(a.ls('cfpFlashSession')).ids.slice().sort((x, y) => x - y), [10, 300, 601]);
+  assert.equal(a.eval('JSON.stringify(S.cards)'), cards);
+  assert.deepEqual(a.errors.concat(off.errors), []);
 });

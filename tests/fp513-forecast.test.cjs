@@ -33,3 +33,27 @@ test('synthetic full-course set covers all nine modules', () => {
   let a = []; for (let m = 1; m <= 9; m++) a = a.concat(mk(m, 12, 0.7, 3, m));
   assert.equal(F.coverage(F.forecast(a, NOW)), '9 / 9');
 });
+test('by objective: thin objectives are flagged at 4 questions, measured ones ranked', () => {
+  const lo = (id, n, right, tag) => Array.from({ length: n }, (_, i) => ({ mod: 'FP513', questionKey: tag + i, correct: i < right ? 1 : 0, ts: NOW - D, src: 'mcq' }));
+  const keyLo = {}; for (let i = 0; i < 10; i++) { keyLo['a' + i] = 'LO 3.1.1'; keyLo['b' + i] = 'LO 3.2.1'; keyLo['c' + i] = 'LO 4.1.1'; }
+  const r = F.forecastLO([].concat(lo(0, 10, 3, 'a'), lo(0, 10, 9, 'b'), lo(0, 3, 3, 'c')), NOW, keyLo, ['LO 3.1.1', 'LO 3.2.1', 'LO 4.1.1', 'LO 5.1.1']);
+  assert.equal(r[0].ok, true); assert.ok(r[0].p < r[1].p); assert.equal(r[2].label, 'not enough data (3)'); assert.equal(r[3].label, 'not enough data (0)');
+  assert.equal(F.weakest(r), 'LO 3.1.1');
+});
+test('the threshold counts different questions, so one question repeated is still thin', () => {
+  const a = Array.from({ length: 12 }, (_, i) => ({ mod: 'FP513', lo: 'LO 2.1.1', questionKey: 'same', correct: 1, ts: NOW - D + i, src: 'mcq' }));
+  const r = F.forecast(a, NOW)[1]; assert.equal(r.ok, false); assert.equal(r.n, 12); assert.equal(r.label, 'not enough data (1)');
+});
+test('trend compares with the forecast 7 days ago and ignores answers dated after "now"', () => {
+  const old = mk(5, 20, 0.4, 12, 21), fresh = mk(5, 20, 1, 1, 22).map((x, i) => Object.assign(x, { questionKey: 'n' + i }));
+  const t = F.trend(old.concat(fresh), NOW, null, 7)[4];
+  assert.ok(t.was != null && t.now > t.was && t.delta > 0.1); assert.equal(t.added, 20);
+  assert.equal(F.trend(fresh, NOW, null, 7)[4].delta, null, 'no forecast a week ago -> no trend');
+  assert.equal(F.forecast(fresh.map(x => Object.assign({}, x, { ts: NOW + D })), NOW)[4].n, 0);
+});
+test('repeat weighting is an option and off by default (rejected on the simulator, Dec 18)', () => {
+  const first = Array.from({ length: 10 }, (_, i) => ({ mod: 'FP513', lo: 'LO 6.1.1', questionKey: 'k' + i, correct: 0, ts: NOW - 2 * D, src: 'mcq' }));
+  const again = first.map(x => Object.assign({}, x, { correct: 1, ts: NOW - D }));
+  const plain = F.forecast(first.concat(again), NOW)[5].p, disc = F.forecast(first.concat(again), NOW, null, null, { repeat: 0.25 })[5].p;
+  assert.equal(F.REPEAT, 1); assert.ok(disc < plain);
+});

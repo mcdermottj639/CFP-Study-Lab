@@ -1,16 +1,16 @@
-ran_at: 2026-12-17T01:35:00-05:00
+ran_at: 2026-12-18T01:26:12-05:00
 
-CFP Study Lab, Dec 17: Topic forecast and FSRS switch now work in the lab app.
+CFP Study Lab, Dec 18: Forecast now names your weakest objective and starts there.
 
 | Measure | Tonight (was) |
 |---|---|
-| Tests passing | 109/109 (103/103) |
-| FP513 forecast | On Today, all 9 modules reachable from your answers (engine only, 0 reachable) |
-| FSRS review dates | Settings switch, off by default, target 80–95% (not connected) |
-| Reviews/day at 0.90, simulated | 6.95 FSRS vs 8.70 current (unchanged) |
+| Tests passing | 116/116 (109/109) |
+| FP513 objectives in the forecast | 48 of 48 reachable, with 7-day change (0, modules only) |
+| Forecast error vs true skill, simulated | 0.062 (0.065) |
+| Weakest module picked correctly, simulated | 62.8% (59.1%) |
 
-Kept: forecast card with "Start on weakest module", plus opt-in weakest-start and FSRS switches; your current scheduler and saved progress are untouched.
+Kept: objective-level forecast, 7-day trend, Start on the weakest objective, and a "flashcards due" Review button when FSRS is on. Rejected: counting repeated questions for less (made the forecast worse).
 
 Not in your real app yet. Say 'ship it' for the CFP Study Lab in a Claude chat to put it live.
 
-Waiting on you: an export of your saved progress would let the lab test FSRS on your real reviews. Out of the lab's hands: one Studio browser test already fails on main (25/26, same before my change).
+Waiting on you: an export of your saved progress, so the lab can test on your real answers instead of a simulated learner. Out of the lab's hands: one Studio browser test already fails on main (25/26, same before my change).

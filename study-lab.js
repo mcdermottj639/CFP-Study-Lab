@@ -1,5 +1,6 @@
 /* study-lab.js — opt-in study lab controls (branch lab/study; not in the released app).
- * 1. FP513 topic forecast card on Today (fp513-forecast.js) + "start on the weakest module".
+ * 1. FP513 topic forecast card on Today (fp513-forecast.js): by module, by learning objective inside a module,
+ *    change over 7 days, and "start on the weakest module" (and its weakest measured objective).
  * 2. FSRS due dates for flashcards (fsrs-core.js) behind a Settings switch, recall target 0.80–0.95
  *    (default 0.90). The current SM-2 scheduler stays the default and keeps writing S.cards exactly
  *    as before; FSRS memory lives in its own localStorage key, so switching back loses nothing.
@@ -77,34 +78,79 @@
   }
 
   /* ---------- FP513 topic forecast ---------- */
-  var km = null;
+  var km = null, kl = null, los = null;
   function keyMod() {
     if (km) return km; km = {};
     try { MCQ.forEach(function (q) { if (q.m !== COURSE) return; var m = moduleOf(q); if (m) km[mcqKey(q)] = m; }); } catch (e) {}
     try { CALCGEN.forEach(function (g) { if (g.m === COURSE && g.id && g.mods && g.mods[0]) km['calc:' + g.id] = g.mods[0]; }); } catch (e) {}
     return km;
   }
-  function rows() { var s = saved(); return FC ? FC.forecast((s && s.attempts) || [], Date.now(), keyMod()) : []; }
+  // question key -> learning objective (saved answers carry no objective of their own)
+  function keyLo() {
+    if (kl) return kl; kl = {};
+    try { MCQ.forEach(function (q) { if (q.m === COURSE && q.lo) kl[mcqKey(q)] = q.lo; }); } catch (e) {}
+    try { CALCGEN.forEach(function (g) { if (g.m === COURSE && g.id && g.lo) kl['calc:' + g.id] = g.lo; }); } catch (e) {}
+    return kl;
+  }
+  function loList() {
+    if (los) return los; los = [];
+    try { (window.FP513COURSE.LOS || []).forEach(function (l) { var id = l.id || l[0]; if (id) los.push({ id: id, mod: +(l.mod || l[1]), title: l.title || l.text || l[2] || '' }); }); } catch (e) {}
+    return los;
+  }
+  function attempts() { var s = saved(); return (s && s.attempts) || []; }
+  function rows() { return FC ? FC.forecast(attempts(), Date.now(), keyMod()) : []; }
+  function loRows() {
+    if (!FC || !FC.forecastLO) return [];
+    var L = loList(), by = {}; L.forEach(function (l) { by[l.id] = l; });
+    return FC.forecastLO(attempts(), Date.now(), keyLo(), L.map(function (l) { return l.id; })).map(function (r) { r.mod = by[r.id].mod; r.title = by[r.id].title; return r; });
+  }
+  function trendRows() { try { return FC.trend(attempts(), Date.now(), keyMod(), 7); } catch (e) { return []; } }
   function modName(m) { try { return MODMETA[COURSE][m] || ''; } catch (e) { return ''; } }
   function weakMeasured(r) { var ok = (r || rows()).filter(function (x) { return x.ok; }); return ok.length ? FC.weakest(ok) : null; }
+  // Weakest measured objective inside a module, only when it is weaker than the module as a whole.
+  function weakLo(mod, lr, mr) {
+    var ok = (lr || loRows()).filter(function (x) { return x.ok && x.mod === mod; }).sort(function (x, y) { return x.p - y.p; });
+    var m = (mr || rows()).filter(function (x) { return x.mod === mod; })[0];
+    return ok.length && (!m || !m.ok || ok[0].p < m.p) ? ok[0] : null;
+  }
   function minutes() { var s = saved(); return (s && s.coach && s.coach.settings && s.coach.settings.minutes) || 10; }
-  function start(mod) { if (window.CFPCoach && window.CFPCoach.launch) window.CFPCoach.launch(minutes(), null, { course: COURSE, mod: mod, name: modName(mod), lo: null, labPick: true }); }
+  function focusFor(mod) { var l = weakLo(mod); return { course: COURSE, mod: mod, name: modName(mod), lo: l ? l.id : null, labPick: true }; }
+  function start(mod) { if (window.CFPCoach && window.CFPCoach.launch) window.CFPCoach.launch(minutes(), null, focusFor(mod)); }
   function tone(p) { return p >= 0.75 ? 'good' : p >= 0.6 ? 'warn' : 'bad'; }
+  function pts(d) { var n = Math.round(d * 100); return n ? (n > 0 ? '▲ +' + n : '▼ −' + Math.abs(n)) : ''; }
+  function bar(x) { return '<span class="lab-bar"><i class="' + (x.ok ? tone(x.p) : '') + '" style="width:' + (x.ok ? Math.round(x.p * 100) : 0) + '%"></i></span>'; }
+  function reviewDue() {
+    function set(id, v) { var e = document.getElementById(id); if (e) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } }
+    if (typeof go === 'function') go('study');
+    set('studyModule', 'ALL'); set('studyModuleNum', 'ALL'); set('studyMode', 'flash'); set('studyTier', 'all'); syncFilter(); set('studySession', 'due');
+    var b = document.getElementById('startBtn'); if (b) b.click();
+  }
+  function dueHtml() {
+    var c = cfg(); if (!c.fsrs) return '';
+    var x = workload(c.target); if (!x.seen) return '';
+    return '<div class="lab-due"><span><b>' + x.fsrsDue + '</b> flashcard' + (x.fsrsDue === 1 ? '' : 's') + ' due for review<span class="small muted"> · FSRS at ' + Math.round(c.target * 100) + '% recall, ' + x.seen + ' graded</span></span>' +
+      (x.fsrsDue ? '<button type="button" class="btn ghost" data-lab="due">Review ' + x.fsrsDue + ' →</button>' : '') + '</div>';
+  }
   function forecastHtml() {
-    var r = rows(), measured = r.filter(function (x) { return x.ok; }).length, w = weakMeasured(r), target = w || FC.weakest(r), wr = r.filter(function (x) { return x.mod === w; })[0];
-    var head = w ? '<b>Weakest: Module ' + w + ' · ' + Math.round(wr.p * 100) + '%</b><span class="small muted"> ' + esc(modName(w)) + '</span>'
-      : '<b>Not enough answers yet</b><span class="small muted"> ' + FC.MIN + ' quiz answers in a module unlock its forecast</span>';
+    var r = rows(), lr = loRows(), tr = trendRows(), measured = r.filter(function (x) { return x.ok; }).length, w = weakMeasured(r), target = w || FC.weakest(r), wr = r.filter(function (x) { return x.mod === w; })[0];
+    var loMeasured = lr.filter(function (x) { return x.ok; }).length, wl = w ? weakLo(w, lr, r) : null, wt = tr.filter(function (x) { return x.mod === w; })[0];
+    var head = w ? '<b>Weakest: Module ' + w + ' · ' + Math.round(wr.p * 100) + '%</b><span class="small muted"> ' + esc(modName(w)) + (wt && wt.delta != null && pts(wt.delta) ? ' · ' + pts(wt.delta) + ' in 7 days' : '') + '</span>' +
+        (wl ? '<div class="small" id="labWeakLo">Weakest objective: <b>' + esc(wl.id) + '</b> · ' + Math.round(wl.p * 100) + '% <span class="muted">' + esc(wl.title) + '</span></div>' : '')
+      : '<b>Not enough answers yet</b><span class="small muted"> ' + FC.MIN + ' different quiz questions in a module unlock its forecast</span>';
     var list = r.map(function (x) {
-      var pct = x.ok ? Math.round(x.p * 100) : 0;
-      return '<div class="lab-row' + (x.mod === w ? ' weak' : '') + '"><span class="lab-m">M' + x.mod + '</span><span class="lab-n">' + esc(modName(x.mod)) + '</span>' +
-        '<span class="lab-v">' + esc(x.label) + '</span><span class="lab-bar"><i class="' + (x.ok ? tone(x.p) : '') + '" style="width:' + pct + '%"></i></span></div>';
+      var t = tr.filter(function (y) { return y.mod === x.mod; })[0], d = t && t.delta != null ? pts(t.delta) : '';
+      var inner = lr.filter(function (l) { return l.mod === x.mod; }).map(function (l) {
+        return '<div class="lab-lo' + (wl && l.id === wl.id ? ' weak' : '') + '"><span class="lab-n"><b>' + esc(l.id.replace(/^LO /, '')) + '</b> ' + esc(l.title) + '</span><span class="lab-v">' + esc(l.label) + '</span>' + bar(l) + '</div>';
+      }).join('') || '<div class="small muted lab-none">Integrated case questions · no objectives of its own</div>';
+      return '<details class="lab-mod' + (x.mod === w ? ' weak' : '') + '" data-mod="' + x.mod + '"' + (modOpen[x.mod] ? ' open' : '') + '><summary class="lab-row"><span class="lab-m">M' + x.mod + '</span><span class="lab-n">' + esc(modName(x.mod)) + '</span>' +
+        '<span class="lab-v">' + (d ? '<span class="lab-d ' + (t.delta > 0 ? 'up' : 'down') + '">' + d + '</span> ' : '') + esc(x.label) + '</span>' + bar(x) + '</summary>' + inner + '</details>';
     }).join('');
     return '<div class="sub">FP513 topic forecast · lab</div><div class="lab-head"><div class="lab-top">' + head + '</div>' +
-      (target ? '<button type="button" class="btn" data-lab="start" data-mod="' + target + '">' + (w ? 'Start on Module ' + w : 'Start where I have least evidence · M' + target) + ' →</button>' : '') + '</div>' +
-      '<div class="small muted" id="labCover">' + measured + ' of ' + r.length + ' modules measured · recent quiz answers count more · a practice estimate, not a pass probability</div>' +
-      '<details class="lab-det"' + (detOpen ? ' open' : '') + '><summary>All ' + r.length + ' modules</summary>' + list + '</details>';
+      (target ? '<button type="button" class="btn" data-lab="start" data-mod="' + target + '">' + (w ? 'Start on Module ' + w + (wl ? ' · ' + esc(wl.id) : '') : 'Start where I have least evidence · M' + target) + ' →</button>' : '') + '</div>' + dueHtml() +
+      '<div class="small muted" id="labCover">' + measured + ' of ' + r.length + ' modules measured · ' + loMeasured + ' of ' + lr.length + ' objectives · recent quiz answers count more · a practice estimate, not a pass probability</div>' +
+      '<details class="lab-det"' + (detOpen ? ' open' : '') + '><summary>All ' + r.length + ' modules · tap one for its objectives</summary>' + list + '</details>';
   }
-  var detOpen = false;
+  var detOpen = false, modOpen = {};
   function renderForecast() {
     if (!FC) return;
     var el = document.getElementById('labForecast');
@@ -112,8 +158,14 @@
       var anchor = document.getElementById('coachHome') || document.getElementById('fp513Today'); if (!anchor || !anchor.parentNode) return;
       el = document.createElement('div'); el.id = 'labForecast'; el.className = 'card';
       anchor.parentNode.insertBefore(el, anchor.id === 'coachHome' ? anchor : anchor.nextSibling);
-      el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-lab="start"]'); if (b) start(+b.getAttribute('data-mod')); });
-      el.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('lab-det')) detOpen = e.target.open; }, true);
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-lab]'); if (!b) return;
+        if (b.getAttribute('data-lab') === 'start') start(+b.getAttribute('data-mod')); else if (b.getAttribute('data-lab') === 'due') reviewDue();
+      });
+      el.addEventListener('toggle', function (e) {
+        var c = e.target.classList; if (!c) return;
+        if (c.contains('lab-det')) detOpen = e.target.open; else if (c.contains('lab-mod')) modOpen[e.target.getAttribute('data-mod')] = e.target.open;
+      }, true);
     }
     try { el.innerHTML = forecastHtml(); } catch (e) { el.innerHTML = ''; }
   }
@@ -123,7 +175,7 @@
     window.CFPCoach.launch = function (min, kind, ov, replace) {
       try {
         if (cfg().weak && kind !== 'mixed' && ov && ov.course === COURSE && !ov.labPick && !read(SEL_KEY, null)) {
-          var w = weakMeasured(); if (w) ov = { course: COURSE, mod: w, name: modName(w), lo: null, labPick: true };
+          var w = weakMeasured(); if (w) ov = focusFor(w);
         }
       } catch (e) {}
       return launch0.call(this, min, kind, ov, replace);
@@ -162,14 +214,19 @@
   var css = document.createElement('style'); css.id = 'labCss';
   css.textContent = '#labForecast .lab-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:4px 0 6px}' +
     '#labForecast .lab-top{min-width:0;flex:1 1 200px}#labForecast .lab-head .btn{min-height:44px;max-width:100%}' +
-    '#labForecast summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}' +
+    '#labForecast .lab-det>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}' +
+    '#labForecast .lab-mod>summary{list-style:none;cursor:pointer;min-height:44px;font-weight:400}#labForecast .lab-mod>summary::-webkit-details-marker{display:none}' +
+    '.lab-lo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:6px 0 6px 14px}.lab-lo .lab-n{white-space:normal}.lab-lo.weak .lab-n b{color:var(--bad,#b3402b)}.lab-none{padding:6px 0 8px 14px}' +
+    '.lab-d{font-weight:700}.lab-d.up{color:var(--good,#2e7d4f)}.lab-d.down{color:var(--bad,#b3402b)}' +
+    '.lab-due{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:2px 0 8px;padding:8px 0;border-top:1px solid var(--line,#e5d9c5)}.lab-due>span{min-width:0;flex:1 1 180px}.lab-due .btn{min-height:44px}' +
     '.lab-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:7px 0;border-top:1px solid var(--line,#e5d9c5)}' +
-    '.lab-row.weak .lab-m{color:var(--bad,#b3402b)}.lab-m{font-weight:700}.lab-n{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.lab-mod.weak .lab-m{color:var(--bad,#b3402b)}.lab-m{font-weight:700}.lab-n{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.lab-v{font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted,#7a6a58);text-align:right}' +
     '.lab-bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line,#e5d9c5);overflow:hidden;display:block}.lab-bar i{display:block;height:100%}' +
     '.lab-bar i.good{background:var(--good,#2e7d4f)}.lab-bar i.warn{background:var(--warn,#c98a1b)}.lab-bar i.bad{background:var(--bad,#b3402b)}' +
     '#labSettings .lab-opt{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px;min-width:0}#labSettings .lab-opt>span{min-width:0;flex:1}' +
-    '#labSettings input[type=checkbox]{width:20px;height:20px;flex:0 0 auto}#labSettings select{flex:0 0 auto;min-height:40px;max-width:50%}';
+    '#labSettings input[type=checkbox]{width:20px;height:20px;flex:0 0 auto}#labSettings select{flex:0 0 auto;min-height:40px;max-width:50%}' +
+    '@media(max-width:430px){#labForecast .lab-row{grid-template-columns:34px minmax(0,1fr)}#labForecast .lab-row .lab-v{grid-column:2;text-align:left}#labForecast .lab-lo{grid-template-columns:minmax(0,1fr)}#labForecast .lab-lo .lab-v{text-align:left}}';
   document.head.appendChild(css);
 
   function renderAll() { try { renderForecast(); } catch (e) {} try { renderSettings(); syncFilter(); } catch (e) {} }
@@ -179,6 +236,6 @@
     var nav0 = window.CFPCoach.onNavigate;
     window.CFPCoach.onNavigate = function (t) { var o = nav0.apply(this, arguments); if (t === 'mobile') try { renderSettings(); } catch (e) {} return o; };
   }
-  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, forecast: rows, weakest: weakMeasured, keyMod: keyMod, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
+  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll); else renderAll();
 })();
