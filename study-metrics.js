@@ -210,6 +210,7 @@
         location.href = 'apps/fp513-reading.html' + (anchor ? '#' + anchor : '');
         return true;
       }
+      case 'sheet': openCheatSheet(COURSE, mod); return true;
       case 'hub': openModule(COURSE, mod); return true;
       case 'calc': studyScoped(COURSE, mod, 'calc'); return true;
       case 'evidence': F.showEvidence(mod, 'attempted'); return true;
