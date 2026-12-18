@@ -5,12 +5,12 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 
 ## Rules (Jack, Dec 11 2026: "start a nightly 9pm opus lab to fine tune")
 - Fine-tune the search only: matching, key terms for pasted questions, ranking, snippets, shorthand. No new features, no layout changes, no study content changes.
-- One change a night. Keep it only if every node test passes, no case that was in the top 5 falls out, and no score drops. Otherwise `git revert` and log why.
+- Several changes a night are allowed (Dec 17 2026 update; was one a night). Measure each one separately on the same cases, then the combination, then fresh unseen wording. Keep only what holds: every node test passes, no case that was in the top 5 falls out, and no score drops. Otherwise `git checkout` the files back and log why.
 - General rules only. Never special-case a yardstick case, its id or its wording.
 - Yardstick cases are ORIGINAL wording. Never copy Kaplan, textbook or Jack's pasted question text into this public repo.
 - `FLOOR` in the test only goes up.
 
-## Scorecard (35 cases since Dec 16, 1,914 indexed items)
+## Scorecard (pasted questions; 38 cases since Dec 17, 1,914 indexed items)
 | Build | Top 1 | Top 3 | Top 5 (Best match) | MRR | Key-term checks |
 |---|---|---|---|---|---|
 | v2.119.0 (before) | 27 | 28 | 28 | 0.948 | 21/35 |
@@ -19,26 +19,48 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | night 2 (Dec 12): same code, 32 cases (new baseline) | 29 | 30 | 31 | 0.932 | 41/50 |
 | night 3 (Dec 13): more question filler | 29 | 31 | 32 | 0.939 | 46/50 |
 | night 4 (Dec 16): same code, 35 cases (new baseline) | 30 | 34 | 35 | 0.915 | 59/65 |
+| night 5 (Dec 17): old code, 38 cases (new baseline) | 32 | 36 | 37 | 0.899 | 64/76 |
+| night 5 (Dec 17): number words, shorthand, "current" rule, filler | 34 | 37 | 38 | 0.935 | 66/76 |
+
+Typed short searches (18 cases, new Dec 17; pass = top 3):
+| Build | Top 1 | Top 3 | MRR |
+|---|---|---|---|
+| main v2.122.0 (before) | 15 | 18 | 0.898 |
+| night 5 (Dec 17) | 17 | 18 | 0.972 |
 
 ## Best build so far
-Code: night 3 (Dec 13), shipped to main as v2.120.1 (lab = main as of Dec 16, v2.121.2). 35 cases: top 1 30, top 3 34, top 5 35/35, MRR 0.915, key terms 59/65.
+Code: night 5 (Dec 17), on `lab/search` only; NOT in main (main = v2.122.0 = night 3 code). Pasted, 38 cases: top 1 34, top 3 37, top 5 38/38, MRR 0.935, key terms 66/76. Typed, 18 cases: top 1 17, top 3 18/18, MRR 0.972.
 
 ## Backlog (highest value first)
-1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best; 1.5/1.75/2.5/3/4 all lower MRR).
-2. `fp511-loyalty` sits 2nd by a hair (a reader on fitness standards leads). For a pasted question, a practice question on the same situation is usually the most useful first result; measure a small lift for `mcq` in concept pastes (first try: 1.2-1.3 raised MRR to 0.915-0.921 without moving top 1).
-3. Story words that the teaching material happens to use once ("kitchen", "surgeon", "hand", "school") still take key-term slots. Idea: weight by the share of a term's uses that are in teaching docs, more steeply.
-4. Stemming "-ion/-ions" (calculation/calculate) still untested. "-ly" tried Dec 16: -ally→-al no effect; monthly→month dropped `fp511-housing-ratio` to 2nd. Leave -ly alone.
-10. New Dec 16: `fp513-current-yield` and `fp511-annuity-due` sit 2nd; "paid" (current-yield) and "comparing" (elimination-period) still take key-term slots — candidates for FILLER.
-5. The yardstick only covers pasted questions. Add typed short searches (2-3 words, a typo, shorthand) as a second case type with their own floors.
-6. Snippets: check that the sentence shown for a result is the one that contains the matched concept words.
-7. Call risk (`fp513-call-risk`) now 3rd. Shorthand "redeem / redeemed early / retire the bond" ↔ call (with "call" in place of "redeem" it ranked 2nd before the filler fix).
-9. Left out of FILLER on purpose (CFP meanings): act (Securities Act), five (five-year rule), kind (in-kind), certain (period certain), fallen (fallen angel). A context rule could drop them only when not next to their partner word.
-8. Grow the yardstick by up to 3 original cases a night (35 now), spread across FP511/FP512/FP513 and across calc and concept questions. 29 cases is small; a change that only helps these 29 is not an improvement.
+1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best).
+2. Story words still take key-term slots: kitchen, surgeon, hand, school, whether, next, rank, fail, implement, eight, time. A steeper teaching-share weight is NOT the lever (Dec 17: 0.2/0.8 and 0/1 push major-medical 5th → 9th; 0.4/0.6 and share² change nothing). Next idea: drop a term when most of its teaching uses are in long readers only (never a card/cheat/formula title).
+3. Typed "7 pay" (no hyphen) still misses the 7-pay test (13th): a bare digit is dropped. Try keeping a 1-2 digit number when the next word forms a known digit-word pair in the index.
+4. Stemming: "-ibility/-ability → -ible/-able" moved no yardstick rank but widened "portability" 3 → 8 results (finds "portable"); needs typed cases that depend on it before it can be kept. "-ity" lost a key-term check; "-tion" no effect; "-ly" (Dec 16) hurt. Leave those three alone.
+5. `fp511-loyalty` 2nd and `fp511-reg-z` 2nd: a reader on a neighbouring rule leads. An `mcq` lift in concept pastes is NOT the lever (Dec 17: 1.1-1.4 moved nothing; reader weight 1.0/1.05 moved nothing).
+6. Call risk (`fp513-call-risk`) 3rd. An alias redeem → call is NOT the lever (Dec 17: 3rd → 9th, "call" also means options). Try a two-word rule: "redeem" next to "issuer/bond".
+7. `t-fp511-anchoring` (typed "anchoring bias") 2nd: a question titled with another bias leads because the title holds "bias". Try: title boost only for the rarest matched word.
+8. Snippets: check that the sentence shown for a result is the one that contains the matched concept words (no yardstick yet).
+9. Left out of FILLER on purpose (CFP meanings): act, five, kind, certain, fallen, paid (Dec 17: "paid" as filler dropped current-yield 2nd → 8th), start, put, series. The KEEPNEXT rule added Dec 17 (filler kept in front of its partner word) could later carry these the other way round.
+10. Grow the yardstick by up to 3 original pasted cases a night (38 now) and typed cases as gaps are found (18 now), spread across FP511/FP512/FP513.
 
 ## Waiting on Jack (optional)
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 17 2026 — night 5: typed searches measured for the first time; five connected fixes (kept)
+- Run 8:40-8:50 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0; last verified `7e8c329`): no search file changed on main, merge clean, no open PRs, no other run in flight. Lab base `17f2bc1`. Tests before: 91/91; pasted 35: top1 30, top3 34, top5 35, MRR 0.915, key terms 59/65.
+- Found by typing 40 short searches: "seven pay test" returned no full match (material writes "7-pay"), "reg z" lost the "z" and led with an annuity reader, "out of pocket max" found 1 result, "own occupation" lost "own" (stop word); pasted "current yield" lost "current" (filler).
+- Each measured alone on the 35 pasted + 18 typed cases (typed before: top1 14*, top3 17*; *one case pattern was wrong, corrected before: 15/18):
+  - filler + rather, compare/compares/compared/comparing: annuity-due 2nd → 1st, key terms +1. Kept.
+  - "current" kept in front of yield/ratio/asset/liability: key terms +1; with the filler change current-yield 2nd → 1st. Kept.
+  - digit-word → number word ("7-pay" = "seven pay", "5-year" = "five year"): typed seven-pay 3rd → 1st. Alone it made "10-year treasury" partial and "3-year lookback" 6 → 1 results, so number words are now optional in typed searches (they sharpen the order, never filter). Kept as a pair.
+  - shorthand: own/any occupation, Reg Z = Regulation Z, Truth in Lending = TILA, "out of pocket max" = MOOP: typed reg-z 3rd → 1st, "out of pocket max" 1 → 9 results. Kept. (A plain max → maximum alias was not used: a client named Max would become the key term "maximum".)
+  - Rejected, no code kept: mcq lift 1.1-1.4 and reader weight 1.0/1.05 in concept pastes (no rank moved); "paid", "start", "put", "series" as filler (worse or nothing); steeper teaching-share (major-medical 5th → 9th); redeem → call alias (call-risk 3rd → 9th); stems -ity, -tion, -ibility (no gain).
+- Combination on unseen wording (8 pasted + 8 typed, written after the changes, not all committed): top1 12 → 14, top 5 13 → 15 of 16, MRR 0.800 → 0.911; nothing got worse. Still failing: typed "7 pay" (backlog 3).
+- Yardstick: +3 original pasted cases (`fp511-reg-z` 8th → 2nd, `fp511-current-ratio` 1st, `fp513-yield-order` 1st) and a new typed case type (18 cases, own floors `TFLOOR`). Same 38 pasted cases, old → new code: top1 32 → 34, top3 36 → 37, top5 37 → 38/38, MRR 0.899 → 0.935, key terms 64 → 66 of 76. Typed: top1 15 → 17, top3 18 → 18, MRR 0.898 → 0.972. FLOOR and TFLOOR set to the new values.
+- Tests after: 94/94 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0; 3 new unit tests). Browser check not run (only cfp-search-core.js changed). INCOMPLETE: no real-browser check of chips/highlight for "7-pay" (highlight marks "pay", not the digit); snippets unmeasured.
+- Rule aligned: "one change a night" → several, each measured separately (rules above). CLAUDE.md still says one change a night; it is outside the lab's files, fix on the next ship.
+- Next owner: the lab (backlog 2 or 3). Waiting on Jack: say "ship the search lab" to put night 5 in the real app.
 ### Dec 16 2026 — night 4: yardstick 32 → 35 cases (no code change)
 - Merged main (v2.121.2): clean, lab = main (night 1–3 tuning shipped as v2.120.1). Tests 91/91. Before: top1 29, top3 31, top5 32/32, MRR 0.939, key terms 46/50.
 - Tried and reverted: coverage exponent sweep (1.5–4; 2 stays best); "-ly" stemming (no gain / housing-ratio fell to 2nd).

@@ -35,6 +35,30 @@
     {"id":"fp512-umbrella","c":"FP512","q":"Tom wants an extra $2 million of liability protection above his auto and homeowners coverage. The insurer says he must first carry certain underlying limits. What kind of policy is he buying, and what happens if he lets the underlying auto liability lapse?","want":"umbrella","has":["underlying","liability"],"not":["tom","happens","kind"]},
     {"id":"fp513-current-yield","c":"FP513","q":"Priya buys a corporate bond for $940. It pays a 6% coupon on a $1,000 face value and matures in eight years. Ignoring the time to maturity, what is the bond's current yield based on the price she paid?","want":"current yield","has":["coupon","yield"],"not":["priya","ignoring","paid"]},
     {"id":"fp512-elimination-period","c":"FP512","q":"Marcus is comparing two disability income policies. One begins paying benefits after 30 days of disability and the other only after 90 days, and the second policy has a noticeably lower premium. What is this waiting period called, and why does lengthening it lower the cost?","want":"elimination period","has":["disability","waiting"],"not":["marcus","noticeably","comparing"]},
-    {"id":"fp511-annuity-due","c":"FP511","q":"A client plans to put $5,000 into an account at the beginning of each year for ten years, earning 6% compounded annually. Because each deposit is made at the start rather than the end of the year, which type of cash flow series is this and how does it change the future value?","want":"annuity due","has":["beginning","future"],"not":["client","plans","because"]}
+    {"id":"fp511-annuity-due","c":"FP511","q":"A client plans to put $5,000 into an account at the beginning of each year for ten years, earning 6% compounded annually. Because each deposit is made at the start rather than the end of the year, which type of cash flow series is this and how does it change the future value?","want":"annuity due","has":["beginning","future"],"not":["client","plans","because"]},
+    {"id":"fp511-reg-z","c":"FP511","q":"A lender failed to disclose the annual percentage rate and total finance charge on a consumer loan. Which federal law, implemented through Regulation Z, requires these disclosures?","want":"Truth in Lending","has":["disclose"],"not":["failed","implemented"]},
+    {"id":"fp511-current-ratio","c":"FP511","q":"Naomi has $18,000 in checking and savings and $6,000 of bills due within the next twelve months. Her planner wants to measure whether she can cover short-term obligations. What is her current ratio, and is it considered adequate?","want":"current ratio","has":["ratio"],"not":["naomi","whether","next"]},
+    {"id":"fp513-yield-order","c":"FP513","q":"A bond trades at a discount to par. Rank its nominal yield, current yield and yield to maturity from lowest to highest and explain the ordering.","want":"current yield","has":["yield","discount"],"not":["rank","explain"]}
+  ],
+  "_typed": "Typed short searches (2-3 words, a typo, shorthand, a number written either way), added Dec 17 2026. ORIGINAL wording. Scored separately from the pasted cases, with their own floors: a case passes when a result matching `want` is in the top 3.",
+  "typed": [
+    {"id":"t-fp512-seven-pay","c":"FP512","q":"seven pay test","want":"7-pay|seven-pay|modified endowment"},
+    {"id":"t-fp512-oop-max","c":"FP512","q":"out of pocket max","want":"MOOP|out-of-pocket (maximum|max|limit)|maximum out[- ]of[- ]pocket"},
+    {"id":"t-fp512-hsa-eligibility","c":"FP512","q":"hsa eligibility","want":"(HSA|health savings)[\\s\\S]*(HDHP|high[- ]deductible)"},
+    {"id":"t-fp512-own-occ","c":"FP512","q":"own occupation","want":"own[- ]occ"},
+    {"id":"t-fp512-coinsurance-typo","c":"FP512","q":"coinsurence clause","want":"coinsurance"},
+    {"id":"t-fp512-cobra-months","c":"FP512","q":"cobra 18 months","want":"COBRA[\\s\\S]*18"},
+    {"id":"t-fp512-elimination","c":"FP512","q":"elimination period","want":"elimination period"},
+    {"id":"t-fp511-reg-z","c":"FP511","q":"reg z","want":"Reg(ulation)? Z|Truth in Lending"},
+    {"id":"t-fp511-fiduciary-typo","c":"FP511","q":"fiduciry duty","want":"fiduciary duty"},
+    {"id":"t-fp511-anchoring","c":"FP511","q":"anchoring bias","want":"^Anchoring"},
+    {"id":"t-fp511-open-market","c":"FP511","q":"open market operations","want":"open[- ]market"},
+    {"id":"t-fp511-loss-aversion","c":"FP511","q":"loss aversion","want":"loss aversion"},
+    {"id":"t-fp513-ytm-typo","c":"FP513","q":"yeild to maturity","want":"yield to maturity|YTM"},
+    {"id":"t-fp513-tey","c":"FP513","q":"tax equivalent yield","want":"taxable equivalent yield"},
+    {"id":"t-fp513-sharpe","c":"FP513","q":"sharp ratio","want":"Sharpe"},
+    {"id":"t-fp513-dwr","c":"FP513","q":"dollar weighted","want":"dollar-weighted"},
+    {"id":"t-fp513-sd-typo","c":"FP513","q":"standard deviaton","want":"standard deviation"},
+    {"id":"t-fp513-zero","c":"FP513","q":"zero coupon bond","want":"zero-coupon"}
   ]
 }

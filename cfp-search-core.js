@@ -20,7 +20,14 @@
 
   var STOP = toSet('a an the and or but if then than that this these those of to in on at by for from with without into onto over under as is are was were be been being am do does did done has have had having it its it\'s they them their there here he she him her his hers we us our you your i me my mine what when where who whom whose why how which while also any each other such same so very can may might must will shall just only not no nor too more most less least much many few all both either neither one two per via vs about after before during between through up down out off again further once own s t');
   // Question-stem filler: dropped when a whole question is pasted (never from typed searches).
-  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves happen happens happened since bought extra let');
+  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves happen happens happened since bought extra let rather comparing compare compares compared');
+  // A filler word stays when it is the first half of a CFP term (search lab, Dec 17 2026: "current yield" lost "current").
+  var KEEPNEXT = { current: toSet('yield ratio asset liability') };
+  // "7-pay" and "seven pay", "5-year" and "five year" are the same words (a digit joined to a word by a hyphen).
+  var NUMW = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+  // In a typed search a number word sharpens the ranking but is not required: "10-year treasury" still finds
+  // every treasury + year result, and "seven pay test" no longer fails when the material writes "7-pay".
+  var SOFTNUM = toSet('two three four five six seven eight nine ten'.split(' ').map(stem).join(' '));
 
   // Common client first names used in question stories (paste mode only, and only when the pasted text
   // capitalizes every use). Names that double as CFP words are left out on purpose: bill, grant, mark,
@@ -71,7 +78,9 @@
     ['ptp', 'publicly traded partnership'], ['mlp', 'master limited partnership'], ['llc', 'limited liability company'],
     ['flp', 'family limited partnership'], ['ab', 'a b trust'], ['csv', 'cash surrender value'],
     ['coi', 'cost of insurance'], ['ad&d', 'accidental death dismemberment'],
-    ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['oop', 'out of pocket']
+    ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['moop', 'out of pocket max'], ['moop', 'max out of pocket'], ['oop', 'out of pocket'],
+    ['ownocc', 'own occupation'], ['ownocc', 'own occ'], ['anyocc', 'any occupation'], ['anyocc', 'any occ'],
+    ['regz', 'regulation z'], ['regz', 'reg z'], ['tila', 'truth in lending act'], ['tila', 'truth in lending']
   ];
   var ALIAS = { copayment: 'copay', copayments: 'copay', copays: 'copay', ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
 
@@ -111,6 +120,7 @@
       .replace(/\b(401|403|457)\s*-\s*([a-z])\b/g, '$1$2')
       .replace(/\bsec(?:tion|\.)?\s*(\d{2,4}[a-z]?)\b/g, 'section $1')
       .replace(/[’']s\b/g, '')
+      .replace(/\b([2-9]|10)-(?=[a-z])/g, function (_, n) { return NUMW[n] + ' '; })
       .replace(/ad\s*&\s*d/g, 'ad&d')
       .replace(/[^a-z0-9&%$.]+/g, ' ')
       .replace(/(\d)\.(\d)/g, '$1_$2')
@@ -150,7 +160,7 @@
       // George is a scenario name in CFP questions, regardless of case or possessive.
       if (!opts.index && ws[i] === 'george') continue;
       if (STOP[ws[i]] || STOP[t]) continue;
-      if (opts.paste && (FILLER[ws[i]] || FILLER[t])) continue;
+      if (opts.paste && (FILLER[ws[i]] || FILLER[t]) && !(KEEPNEXT[ws[i]] && KEEPNEXT[ws[i]][st[i + 1]])) continue;
       if (!/[a-z]/.test(t) && !opts.keepNumbers && !/^(401|403|457|529|1031|1035|2503|72|79|83|121|179|1244|6166|6013)$/.test(t)) continue;
       if (t.length < 2 && !ABBR_SET[t]) continue;
       out.push({ t: t, w: ws[i] });
@@ -307,7 +317,7 @@
     if (!groups.length) return { hits: [], terms: terms, groups: [], partial: false };
     var res = [];
     ix.entries.forEach(function (e) {
-      var sc = 0, got = 0, hits = {}, nGot = 0, firstPos = [];
+      var sc = 0, got = 0, hits = {}, nGot = 0, nReq = 0, firstPos = [];
       groups.forEach(function (g) {
         var best = 0, bt = null;
         for (var i = 0; i < g.alts.length; i++) {
@@ -318,7 +328,7 @@
           var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
           if (s > best) { best = s; bt = a.t; }
         }
-        if (best) { sc += g.w * best; got += g.w; nGot++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
+        if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t]) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
       });
       if (!nGot) return;
       var cov = totalW ? got / totalW : 0;
@@ -327,11 +337,12 @@
       var lenNorm = 1 + 0.18 * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
       var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW;
-      res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, hits: hits });
+      res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, req: nReq, hits: hits });
     });
     var all = groups.length, partial = false;
     if (!opts.paste && all > 1) {
-      var full = res.filter(function (r) { return r.n === all; });
+      var need = groups.filter(function (g) { return !SOFTNUM[g.t]; }).length;
+      var full = need ? res.filter(function (r) { return r.req === need; }) : res.filter(function (r) { return r.n === all; });
       if (full.length) res = full; else partial = true;
     }
     res.sort(function (a, b) { return b.score - a.score; });

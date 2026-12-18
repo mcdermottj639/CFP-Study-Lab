@@ -146,3 +146,39 @@ test('George is never a query term in typed or pasted searches', () => {
     assert.deepEqual(C.keyTerms(index, name + ' duration').map(t => t.w), ['duration']);
   }
 });
+
+// Search lab, Dec 17 2026 (night 5).
+test('a digit joined to a word is the number word: "7-pay" ↔ "seven pay", "5-year" ↔ "five year"', () => {
+  assert.deepEqual(C.words('fails the 7-pay test under the 5-year rule'), ['fails', 'the', 'seven', 'pay', 'test', 'under', 'the', 'five', 'year', 'rule']);
+  assert.deepEqual(C.words('a 401(k) loan, $7 fee, 110-volt, 2 of 6 ADLs'), ['a', '401k', 'loan', '$7', 'fee', '110', 'volt', '2', 'of', '6', 'adls']);
+  const docs = [
+    { id: 'mec', title: 'MEC', text: 'A policy that fails the 7-pay test becomes a modified endowment contract.' },
+    { id: 'pay', title: 'Pay test', text: 'An unrelated pay test for a plan.' },
+    { id: 'tsy', title: 'Treasury notes', text: 'A Treasury note matures in 2 to 10 years; the 10-year note is the benchmark.' },
+    { id: 'bill', title: 'Treasury bills', text: 'A Treasury bill matures within one year.' }
+  ], x = C.buildIndex(docs);
+  const r = C.search(x, 'seven pay test');
+  assert.equal(r.partial, false); assert.equal(r.hits[0].doc.id, 'mec');
+  assert.equal(C.search(x, '7-pay test').hits[0].doc.id, 'mec');
+  // a number word sharpens the ranking but is not required in a typed search
+  const t = C.search(x, 'ten year treasury');
+  assert.equal(t.partial, false); assert.deepEqual(t.hits.map((h) => h.doc.id), ['tsy', 'bill']);
+});
+
+test('"current" stays a key word in front of yield / ratio / assets / liabilities, and is filler elsewhere', () => {
+  const tk = (s) => C.tokens(s, { paste: true }).map((x) => x.t);
+  assert.ok(tk('What is the current yield of the bond?').includes('current'));
+  assert.ok(tk('Compute her current ratio from current assets and current liabilities.').includes('current'));
+  assert.ok(!tk('She is currently employed and her current employer offers a plan.').includes('current'));
+  assert.ok(!tk('Rather than compare the two, which is better?').some((t) => t === 'rather' || t === 'compar'));
+});
+
+test('new shorthand: own/any occupation, Reg Z ↔ Regulation Z, Truth in Lending ↔ TILA, out-of-pocket max ↔ MOOP', () => {
+  const t = (s) => C.tokens(s).map((x) => x.t);
+  assert.deepEqual(t('own occupation'), ['ownocc']); assert.deepEqual(t('own-occ'), ['ownocc']); assert.deepEqual(t('any occupation'), ['anyocc']);
+  assert.deepEqual(t('Reg Z'), ['regz']); assert.deepEqual(t('Regulation Z'), ['regz']);
+  assert.deepEqual(t('Truth in Lending Act'), ['tila']); assert.deepEqual(t('truth in lending'), ['tila']);
+  assert.deepEqual(t('out of pocket max'), ['moop']); assert.deepEqual(t('max out-of-pocket'), ['moop']);
+  // the words of the phrase are still indexed, so "occupation" alone keeps finding it
+  assert.ok(C.tokens('own occupation', { index: 1 }).some((x) => x.t === 'occupation'));
+});

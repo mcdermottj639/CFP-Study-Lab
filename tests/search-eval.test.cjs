@@ -7,7 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 30, top3: 34, top5: 35, mrr: 0.915, keyTerms: 59 }; // Dec 16: 35 cases (3 new; old 32 unchanged)
+const FLOOR = { top1: 34, top3: 37, top5: 38, mrr: 0.935, keyTerms: 66 }; // Dec 17: 38 cases (3 new) + night-5 tuning
+const TFLOOR = { top1: 17, top3: 18, mrr: 0.972 }; // typed short searches (18 cases, added Dec 17)
 
 class Local extends ResourceLoader {
   fetch(url) {
@@ -43,12 +44,24 @@ async function score() {
     out.rows.push({ id: c.id, rank: rank || null, terms: ts.join(' '), top: r.hits[0] ? r.hits[0].doc.type + ' | ' + r.hits[0].doc.title : '', notes: notes.join('; ') });
   }
   out.mrr = Math.round(out.mrr / out.n * 1000) / 1000;
+  // Typed short searches: the app's typed path (every word required, number words optional), concept weights.
+  const typed = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')).typed || [];
+  out.typed = { n: typed.length, top1: 0, top3: 0, mrr: 0, rows: [] };
+  for (const c of typed) {
+    const re = new RegExp(c.want, 'i'), hit = (d) => (!c.type || d.type === c.type) && re.test(d.title + ' ' + C.plain(d.text));
+    const r = C.search(ix, c.q, { typeWeight: C.typeWeight() }), rank = r.hits.findIndex((h) => hit(h.doc)) + 1;
+    if (rank === 1) out.typed.top1++; if (rank && rank <= 3) out.typed.top3++; if (rank) out.typed.mrr += 1 / rank;
+    out.typed.rows.push({ id: c.id, rank: rank || null, notes: (docs.some(hit) ? '' : 'NO TARGET IN THE APP') + (r.partial ? ' partial' : '') });
+  }
+  out.typed.mrr = Math.round(out.typed.mrr / (typed.length || 1) * 1000) / 1000;
   return out;
 }
 
 if (process.argv.includes('--score')) {
   score().then((s) => {
     s.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + '\t' + r.terms + (r.notes ? '\t!! ' + r.notes : '')));
+    s.typed.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + (r.notes ? '\t!! ' + r.notes : '')));
+    console.log('SEARCH-EVAL-TYPED ' + JSON.stringify({ n: s.typed.n, top1: s.typed.top1, top3: s.typed.top3, mrr: s.typed.mrr, floor: TFLOOR }));
     console.log('SEARCH-EVAL ' + JSON.stringify({ n: s.n, docs: s.docs, top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms + '/' + s.keyTermChecks, floor: FLOOR }));
   });
 } else {
@@ -59,6 +72,9 @@ if (process.argv.includes('--score')) {
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));
+    assert.ok(s.typed.n >= 18, 'typed cases are only ever added');
+    assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
+    ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
   });
   test('the yardstick holds no copied question text: none of its cases is in the question bank', async () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
