@@ -50,7 +50,7 @@ Code: night 5 (Dec 17), on `lab/search` only; NOT in main (main = v2.122.0 = nig
 
 ## Nightly log (newest first)
 ### Dec 18 2026 — night 6: story-heavy questions measured; three key-term ideas tried, none kept (no code change)
-- Run 8:40-9:25 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `03c65db`, merge: already up to date. Open: draft PR #23 into `lab/search` (a todo test for a convertible-bond conversion-value miss, opened today); the lab does not merge PRs and left it untouched. Tests before: 94/94; pasted 38: 34/37/38, MRR 0.935, key terms 66/76; typed 18: 17/18, 0.972.
+- Run 8:40-8:47 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `03c65db`, merge: already up to date. Open: draft PR #23 into `lab/search` (a todo test for a convertible-bond conversion-value miss, opened today); the lab does not merge PRs and left it untouched. Tests before: 94/94; pasted 38: 34/37/38, MRR 0.935, key terms 66/76; typed 18: 17/18, 0.972.
 - Goal: the PR #23 kind of miss. A calculation question padded with side facts ranks its worked question 7th-10th because 6-8 of the ten key terms are side facts.
 - Each measured alone on the same cases, then on 12 fresh questions (not all committed):
   - Co-occurrence re-weighting of the key-term pick (pool 20, mix 0.5; stable for mix 0.4-0.6, pool 20-26, two overlap measures): 38 cases top 1 34 → 35 (reg-z 2nd → 1st), key terms 66 → 68, nothing worse; 41 cases 35/38/39 → 36/38/40, MRR 0.897 → 0.911, key terms 71 → 77. Fresh questions outside the yardstick: 1 better, 4 worse. Not kept (helps the listed cases, not new wording).
