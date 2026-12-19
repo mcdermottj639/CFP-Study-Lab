@@ -10,7 +10,7 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 - Yardstick cases are ORIGINAL wording. Never copy Kaplan, textbook or Jack's pasted question text into this public repo.
 - `FLOOR` in the test only goes up.
 
-## Scorecard (pasted questions; 38 cases since Dec 17, 1,914 indexed items)
+## Scorecard (pasted questions; 41 cases since Dec 18, 1,914 indexed items)
 | Build | Top 1 | Top 3 | Top 5 (Best match) | MRR | Key-term checks |
 |---|---|---|---|---|---|
 | v2.119.0 (before) | 27 | 28 | 28 | 0.948 | 21/35 |
@@ -21,6 +21,7 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | night 4 (Dec 16): same code, 35 cases (new baseline) | 30 | 34 | 35 | 0.915 | 59/65 |
 | night 5 (Dec 17): old code, 38 cases (new baseline) | 32 | 36 | 37 | 0.899 | 64/76 |
 | night 5 (Dec 17): number words, shorthand, "current" rule, filler | 34 | 37 | 38 | 0.935 | 66/76 |
+| night 6 (Dec 18): same code, 41 cases (new baseline) | 35 | 38 | 39 | 0.897 | 71/89 |
 
 Typed short searches (18 cases, new Dec 17; pass = top 3):
 | Build | Top 1 | Top 3 | MRR |
@@ -29,11 +30,12 @@ Typed short searches (18 cases, new Dec 17; pass = top 3):
 | night 5 (Dec 17) | 17 | 18 | 0.972 |
 
 ## Best build so far
-Code: night 5 (Dec 17), on `lab/search` only; NOT in main (main = v2.122.0 = night 3 code). Pasted, 38 cases: top 1 34, top 3 37, top 5 38/38, MRR 0.935, key terms 66/76. Typed, 18 cases: top 1 17, top 3 18/18, MRR 0.972.
+Code: night 5 (Dec 17), on `lab/search` only; NOT in main (main = v2.122.0 = night 3 code). Pasted, 41 cases (Dec 18): top 1 35, top 3 38, top 5 39/41, MRR 0.897, key terms 71/89 (the 38 older cases: 34/37/38, 0.935, 66/76). Typed, 18 cases: top 1 17, top 3 18/18, MRR 0.972.
 
 ## Backlog (highest value first)
 1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best).
-2. Story words still take key-term slots: kitchen, surgeon, hand, school, whether, next, rank, fail, implement, eight, time. A steeper teaching-share weight is NOT the lever (Dec 17: 0.2/0.8 and 0/1 push major-medical 5th → 9th; 0.4/0.6 and share² change nothing). Next idea: drop a term when most of its teaching uses are in long readers only (never a card/cheat/formula title).
+1a. Story-heavy pastes (new Dec 18): `fp513-conversion-value` 7th and `fp512-acv-roof` 12th. Side facts (analyst, memo, roof, contractor) take most of the ten key-term slots. Best lead so far: co-occurrence re-weighting (a key term counts for more when it shares documents with the other key terms; pool 20, mix 0.4-0.6): 41 cases top 1 35 → 36, top 5 39 → 40, key terms 71 → 77, no case worse inside the top 5. NOT kept: on 9 fresh questions it was 1 better, 4 worse (a right annuity-tax question fell out of the top 5). Before retrying, write explicit targets for 10+ fresh questions and score them; try counting co-occurrence in cards/questions only for the pick while leaving the search weights alone. Patch is not in the repo; rebuild from this description.
+2. Story words still take key-term slots: kitchen, surgeon, hand, school, whether, next, rank, fail, implement, eight, time. Dec 18: most story words sit in 1-6 documents and concept words in 8+, but a steeper low-use penalty (floor 0.55 → 0.15) was also a wash on fresh questions; the question sentence is NOT the lever (boosting its words 1.3-3x in the pick or in ranking lowered top 1/top 3). A steeper teaching-share weight is NOT the lever (Dec 17: 0.2/0.8 and 0/1 push major-medical 5th → 9th; 0.4/0.6 and share² change nothing). Next idea: drop a term when most of its teaching uses are in long readers only (never a card/cheat/formula title).
 3. Typed "7 pay" (no hyphen) still misses the 7-pay test (13th): a bare digit is dropped. Try keeping a 1-2 digit number when the next word forms a known digit-word pair in the index.
 4. Stemming: "-ibility/-ability → -ible/-able" moved no yardstick rank but widened "portability" 3 → 8 results (finds "portable"); needs typed cases that depend on it before it can be kept. "-ity" lost a key-term check; "-tion" no effect; "-ly" (Dec 16) hurt. Leave those three alone.
 5. `fp511-loyalty` 2nd and `fp511-reg-z` 2nd: a reader on a neighbouring rule leads. An `mcq` lift in concept pastes is NOT the lever (Dec 17: 1.1-1.4 moved nothing; reader weight 1.0/1.05 moved nothing).
@@ -41,12 +43,24 @@ Code: night 5 (Dec 17), on `lab/search` only; NOT in main (main = v2.122.0 = nig
 7. `t-fp511-anchoring` (typed "anchoring bias") 2nd: a question titled with another bias leads because the title holds "bias". Try: title boost only for the rarest matched word.
 8. Snippets: check that the sentence shown for a result is the one that contains the matched concept words (no yardstick yet).
 9. Left out of FILLER on purpose (CFP meanings): act, five, kind, certain, fallen, paid (Dec 17: "paid" as filler dropped current-yield 2nd → 8th), start, put, series. The KEEPNEXT rule added Dec 17 (filler kept in front of its partner word) could later carry these the other way round.
-10. Grow the yardstick by up to 3 original pasted cases a night (38 now) and typed cases as gaps are found (18 now), spread across FP511/FP512/FP513.
+10. Grow the yardstick by up to 3 original pasted cases a night (41 now) and typed cases as gaps are found (18 now), spread across FP511/FP512/FP513.
 
 ## Waiting on Jack (optional)
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 18 2026 — night 6: story-heavy questions measured; three key-term ideas tried, none kept (no code change)
+- Run 8:40-9:25 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `03c65db`, merge: already up to date. Open: draft PR #23 into `lab/search` (a todo test for a convertible-bond conversion-value miss, opened today); the lab does not merge PRs and left it untouched. Tests before: 94/94; pasted 38: 34/37/38, MRR 0.935, key terms 66/76; typed 18: 17/18, 0.972.
+- Goal: the PR #23 kind of miss. A calculation question padded with side facts ranks its worked question 7th-10th because 6-8 of the ten key terms are side facts.
+- Each measured alone on the same cases, then on 12 fresh questions (not all committed):
+  - Co-occurrence re-weighting of the key-term pick (pool 20, mix 0.5; stable for mix 0.4-0.6, pool 20-26, two overlap measures): 38 cases top 1 34 → 35 (reg-z 2nd → 1st), key terms 66 → 68, nothing worse; 41 cases 35/38/39 → 36/38/40, MRR 0.897 → 0.911, key terms 71 → 77. Fresh questions outside the yardstick: 1 better, 4 worse. Not kept (helps the listed cases, not new wording).
+  - Steeper penalty for words few teaching items use (floor 0.55 → 0.15): 38 cases unchanged ranks, key terms +1; 41 cases top 5 39 → 40, key terms 71 → 78; fresh questions again mixed (3 better, 4 worse). Not kept.
+  - Question-sentence words weighted 1.3-3x (in the pick, or in ranking only): top 1/top 3 fell (annuity-due 1st → 2nd-15th, major-medical 5th → 10th). Rejected.
+  - Both together: own-occ 1st → 2nd. Rejected.
+- Yardstick: +3 original story-heavy cases: `fp513-conversion-value` (calc, 7th), `fp512-acv-roof` (concept, 12th), `fp511-referral-fee` (concept, 1st). 41 cases, same code: top1 35, top3 38, top5 39/41, MRR 0.897, key terms 71/89. The 38 older cases score exactly as before; drops come only from the new cases. FLOOR re-based (counts +1/+1/+1, key terms +5; MRR follows the new set). Typed unchanged.
+- Tests after: 94/94 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0). Browser check not run (no change to cfp-search.js / reader-search.js). INCOMPLETE: fresh-question check was read by eye, without written targets; snippets unmeasured.
+- Setup note: this run had no `add_repo` tool; the repo was already attached and cloned, so the run went ahead.
+- Nights in a row without a kept code change: 1. Next owner: the lab (backlog 1a). PR #23: its owner decides; the same miss is now tracked by `fp513-conversion-value`. Waiting on Jack: "ship the search lab" for night 5.
 ### Dec 17 2026 — night 5: typed searches measured for the first time; five connected fixes (kept)
 - Run 8:40-8:50 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0; last verified `7e8c329`): no search file changed on main, merge clean, no open PRs, no other run in flight. Lab base `17f2bc1`. Tests before: 91/91; pasted 35: top1 30, top3 34, top5 35, MRR 0.915, key terms 59/65.
 - Found by typing 40 short searches: "seven pay test" returned no full match (material writes "7-pay"), "reg z" lost the "z" and led with an annuity reader, "out of pocket max" found 1 result, "own occupation" lost "own" (stop word); pasted "current yield" lost "current" (filler).
