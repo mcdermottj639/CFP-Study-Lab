@@ -11,6 +11,8 @@ function sm2(st, g) { // g 0..3 exactly as gradeCard
     else intj = Math.max(1, Math.round(intj * (g === 1 ? 1.2 : g === 3 ? ease * 1.3 : ease))); reps++; }
   return { ease, intj: Math.min(intj, 365), reps };
 }
+// Coach question reviews (coach-core.js schedule()): right/wrong only; a right answer on a later day climbs 1/3/7/14/30 days, a miss returns next day.
+const LADDER = [1, 3, 7, 14, 30];
 function run(kind, target, seed, o) {
   o = Object.assign({ cards: 400, days: 180, newPerDay: 15 }, o);
   const R = rng(seed), cs = [];
@@ -21,9 +23,10 @@ function run(kind, target, seed, o) {
       if (c.due > day) return;
       const t = day - c.last, p = F.retrievability(Math.max(t, 0.5), c.ts), ok = R() < p;
       n++; cnt++; if (ok) hit++;
-      const u = R(), g = !ok ? 1 : u < .1 ? 2 : u > .95 ? 4 : 3;
+      const u = R(), g = !ok ? 1 : o.binary ? 3 : u < .1 ? 2 : u > .95 ? 4 : 3;
       c.ts = F.next({ s: c.ts, d: c.td }, g, t, WT).s; c.td = F.next({ s: c.ts, d: c.td }, g, t, WT).d;
       if (kind === 'fsrs') { const x = F.next({ s: c.s, d: c.d }, g, t); c.s = x.s; c.d = x.d; c.due = day + F.interval(x.s, target); }
+      else if (kind === 'ladder') { c.step = ok ? (t >= 1 ? Math.min(4, c.step + 1) : c.step) : 0; c.due = day + (ok ? LADDER[c.step] : 1); }
       else { const x = sm2(c.sm, g - 1); c.sm = x; c.due = day + (x.intj || 1); }
       c.last = day;
     });
@@ -31,7 +34,7 @@ function run(kind, target, seed, o) {
       cnt++; const spread = 0.7 + R() * 0.6, g = 3;
       const c = { last: day, ts: F.next(null, g, 0, WT).s * spread, td: F.next(null, g, 0, WT).d };
       const x = F.next(null, g); c.s = x.s; c.d = x.d; c.sm = sm2({ ease: 2.5, intj: 0, reps: 0 }, 2);
-      c.due = day + (kind === 'fsrs' ? F.interval(x.s, target) : c.sm.intj); cs.push(c);
+      c.step = 0; c.due = day + (kind === 'fsrs' ? F.interval(x.s, target) : kind === 'ladder' ? LADDER[0] : c.sm.intj); cs.push(c);
     }
     reviews.push(cnt);
   }
@@ -46,5 +49,13 @@ function score(target) {
     out[k] = { reviewsPerDay: +m('perDay').toFixed(2), recallAtReview: +m('recall').toFixed(4), recallError: +Math.abs(m('recall') - target).toFixed(4), deckRecallEnd: +m('finalR').toFixed(4) }; });
   return out;
 }
-if (require.main === module) { const t = +process.argv[2] || 0.9; console.log(JSON.stringify({ target: t, ...score(t) }, null, 1)); }
-module.exports = { run, score };
+if (require.main === module) { const t = +process.argv[2] || 0.9; console.log(JSON.stringify(process.argv.includes('--questions') ? { target: t, questions: scoreQuestions(t) } : { target: t, ...score(t) }, null, 1)); }
+// Questions: FSRS fed right/wrong only (right = Good, wrong = Again) vs the coach ladder, same learner.
+function scoreQuestions(target, o) {
+  const out = {};
+  ['fsrs', 'ladder'].forEach(k => { const rs = [1, 2, 3, 4, 5].map(s => run(k, target, s, Object.assign({ binary: true }, o)));
+    const m = f => rs.reduce((a, r) => a + r[f], 0) / rs.length;
+    out[k] = { reviewsPerDay: +m('perDay').toFixed(2), recallAtReview: +m('recall').toFixed(4), recallError: +Math.abs(m('recall') - target).toFixed(4), bankRecallEnd: +m('finalR').toFixed(4) }; });
+  return out;
+}
+module.exports = { run, score, scoreQuestions };

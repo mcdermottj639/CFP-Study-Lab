@@ -27,3 +27,9 @@ test('simulation is seeded and FSRS needs fewer reviews than SM-2 at 0.90', () =
   assert.ok(a.fsrs.reviewsPerDay < a.sm2.reviewsPerDay);
   assert.ok(a.fsrs.recallError < 0.03);
 });
+test('quiz questions: FSRS fed right/wrong only asks for fewer reviews than the 1/3/7/14/30 ladder and lands nearer the target', () => {
+  const q = sim.scoreQuestions(0.9);
+  assert.ok(q.fsrs.reviewsPerDay < q.ladder.reviewsPerDay);
+  assert.ok(q.fsrs.recallError < q.ladder.recallError && q.fsrs.recallError < 0.03);
+  assert.ok(q.ladder.recallAtReview > 0.9, 'the ladder over-reviews rather than under-reviews');
+});

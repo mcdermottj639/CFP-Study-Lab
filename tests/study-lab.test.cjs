@@ -164,3 +164,37 @@ test('FSRS on: Today shows the due count and Review starts a deck of exactly the
   assert.equal(a.eval('JSON.stringify(S.cards)'), cards);
   assert.deepEqual(a.errors.concat(off.errors), []);
 });
+
+test('time away: a measured module untouched for 14+ days is flagged; a fresh one is not; the estimate itself is unchanged', async () => {
+  const a = await open(LEGACY); a.eval(SEED);
+  a.eval(`seed(3, 12, 9); S.attempts.forEach(x => { if (x.mod === 'FP513') x.ts = Date.now() - 20 * 86400000; }); seed(4, 12, 9); save(); go("dash")`);
+  const r = JSON.parse(a.eval('JSON.stringify(CFPLAB.forecast())'));
+  assert.equal(r[2].idle, 20); assert.equal(r[3].idle, 0);
+  assert.match(a.$('#labForecast .lab-mod[data-mod="3"] .lab-idle').textContent, /20d ago/);
+  assert.match(a.$('#labForecast .lab-mod[data-mod="3"] .lab-stale').textContent, /20 days ago/);
+  assert.equal(a.$('#labForecast .lab-mod[data-mod="4"] .lab-idle'), null);
+  assert.deepEqual(a.errors, []);
+});
+
+test('quiz-question comparison: FSRS vs the coach ladder from saved answers, shown only with FSRS on, and nothing is written', async () => {
+  const mk = `(() => { const qs = MCQ.filter(q => q.m === 'FP513').slice(0, 6), D = 86400000, now = Date.now();
+    S.coach = S.coach || {}; S.coach.reviews = S.coach.reviews || {};
+    const p = n => (n < 10 ? '0' : '') + n, day = t => { const d = new Date(t); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+    qs.forEach((q, i) => { const k = mcqKey(q), old = i < 3;
+      S.attempts.push({ mod: 'FP513', correct: 1, ts: now - (old ? 60 : 2) * D, src: 'mcq', questionKey: k });
+      S.attempts.push({ mod: 'FP513', correct: 0, ts: now - (old ? 60 : 2) * D + 60000, src: 'mcq', questionKey: k });   // same-day retry: ignored
+      S.coach.reviews[k] = { qKey: k, course: 'FP513', step: old ? 0 : 4, due: day(now + (old ? -59 : 28) * D), lastDay: day(now - (old ? 60 : 2) * D) }; });
+    S.coach.reviews.orphan = { qKey: 'orphan', course: 'FP513', step: 0, due: day(now) };
+    save(); return JSON.stringify(CFPLAB.questionWorkload(0.9)); })()`;
+  const a = await open(LEGACY, { 'cfp:lab:v1': JSON.stringify({ fsrs: true, target: 0.9 }) });
+  const x = JSON.parse(a.eval(mk));
+  assert.equal(x.tracked, 7); assert.equal(x.replayed, 6); assert.equal(x.fsrsDue, 3); assert.equal(x.ladderDue, 3);
+  assert.ok(x.fsrsPerDay < x.ladderPerDay); assert.ok(x.recall > 0 && x.recall < 1);
+  const snap = a.eval('JSON.stringify(S)'); a.eval('go("mobile")');
+  assert.match(a.$('#labQStat').textContent, /Quiz questions, comparison only: 6 tracked · due today 3 by FSRS \(coach ladder 3\)/);
+  assert.match(a.$('#labQStat').textContent, /still follow the coach ladder/);
+  assert.equal(a.eval('JSON.stringify(S)'), snap);
+  const off = await open(LEGACY); off.eval(mk); off.eval('go("mobile")');
+  assert.equal(off.$('#labQStat'), null);
+  assert.deepEqual(a.errors.concat(off.errors), []);
+});

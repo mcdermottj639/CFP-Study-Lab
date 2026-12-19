@@ -57,3 +57,17 @@ test('repeat weighting is an option and off by default (rejected on the simulato
   const plain = F.forecast(first.concat(again), NOW)[5].p, disc = F.forecast(first.concat(again), NOW, null, null, { repeat: 0.25 })[5].p;
   assert.equal(F.REPEAT, 1); assert.ok(disc < plain);
 });
+test('time away: each measured row reports idle days; the fading discount is an option and off by default', () => {
+  const a = mk(7, 30, 0.8, 40, 21), r = F.forecast(a, NOW)[6];
+  assert.equal(F.FADE, 0); assert.equal(r.idle, 40);
+  const f = F.forecast(a, NOW, null, null, { fade: 0.5 })[6];
+  assert.ok(f.p < r.p && f.lo < r.lo && f.hi < r.hi && f.p > 0);
+  // the discount stops growing at the cap, and a module answered today is not discounted at all
+  const far = mk(7, 30, 0.8, 300, 21);
+  assert.equal(F.forecast(far, NOW, null, null, { fade: 0.5, fadeCap: 60 })[6].p, F.forecast(far, NOW, null, null, { fade: 1, fadeCap: 30 })[6].p);
+  const fresh = mk(7, 30, 0.8, 0, 21);
+  assert.equal(F.forecast(fresh, NOW, null, null, { fade: 0.5 })[6].p, F.forecast(fresh, NOW)[6].p);
+  // anchoring weights on the last answer keeps the estimate from drifting to 50% while idle
+  const strong = mk(7, 30, 1, 60, 22);
+  assert.ok(F.forecast(strong, NOW, null, null, { anchor: 'last' })[6].p > F.forecast(strong, NOW)[6].p);
+});

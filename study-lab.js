@@ -4,6 +4,7 @@
  * 2. FSRS due dates for flashcards (fsrs-core.js) behind a Settings switch, recall target 0.80–0.95
  *    (default 0.90). The current SM-2 scheduler stays the default and keeps writing S.cards exactly
  *    as before; FSRS memory lives in its own localStorage key, so switching back loses nothing.
+ * 3. Comparison only: what FSRS would ask for on quiz questions vs the coach's 1/3/7/14/30-day ladder (Settings line).
  * Never writes S, never grades, never changes content. Everything here is read-only toward saved
  * progress except two lab keys: 'cfp:lab:v1' (settings) and 'cfp:lab:fsrs:v1' (FSRS card memory). */
 (function () {
@@ -52,6 +53,31 @@
       out.fsrsPerDay += 1 / x.interval; out.sm2PerDay += 1 / Math.max(1, +st.intj || 1); out.recall += x.recall;
     });
     if (out.seen) out.recall /= out.seen;
+    return out;
+  }
+  // Quiz questions, comparison only (nothing is scheduled from this): replay the saved right/wrong history of every
+  // question the coach is tracking through FSRS (right = Good, wrong = Again, first answer of each local day) and
+  // count what would be due today, beside the coach's own 1/3/7/14/30-day ladder. Reads S, writes nothing.
+  var LADDER = [1, 3, 7, 14, 30];
+  function dayOf(ts) { var d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function questionWorkload(target) {
+    var s = saved(), out = { tracked: 0, replayed: 0, fsrsDue: 0, ladderDue: 0, fsrsPerDay: 0, ladderPerDay: 0, recall: 0 };
+    var rv = s && s.coach && s.coach.reviews; if (!rv || !F) return out;
+    var t = today(), mem = {};
+    (s.attempts || []).filter(function (a) { return a && a.src !== 'card' && a.questionKey && a.ts && rv[a.questionKey]; })
+      .sort(function (x, y) { return x.ts - y.ts; }).forEach(function (a) {
+        var d = dayOf(a.ts), m = mem[a.questionKey]; if (m && m.last === d) return;
+        var n = F.next(m ? { s: m.s, d: m.d } : null, a.correct ? 3 : 1, m ? gap(m.last, d) : 0);
+        mem[a.questionKey] = { s: n.s, d: n.d, last: d };
+      });
+    Object.keys(rv).forEach(function (k) {
+      var r = rv[k]; if (!r) return; out.tracked++;
+      var m = mem[k]; if (!m) return; out.replayed++;
+      var iv = F.interval(m.s, target), el = gap(m.last, t);
+      if (el >= iv) out.fsrsDue++; if (r.due && r.due <= t) out.ladderDue++;
+      out.fsrsPerDay += 1 / iv; out.ladderPerDay += 1 / LADDER[Math.max(0, Math.min(4, r.step | 0))]; out.recall += F.retrievability(el, m.s);
+    });
+    if (out.replayed) out.recall /= out.replayed;
     return out;
   }
   // gradeCard keeps doing exactly what it did; when FSRS is on the lab also updates its own memory.
@@ -141,16 +167,16 @@
       var t = tr.filter(function (y) { return y.mod === x.mod; })[0], d = t && t.delta != null ? pts(t.delta) : '';
       var inner = lr.filter(function (l) { return l.mod === x.mod; }).map(function (l) {
         return '<div class="lab-lo' + (wl && l.id === wl.id ? ' weak' : '') + '"><span class="lab-n"><b>' + esc(l.id.replace(/^LO /, '')) + '</b> ' + esc(l.title) + '</span><span class="lab-v">' + esc(l.label) + '</span>' + bar(l) + '</div>';
-      }).join('') || '<div class="small muted lab-none">Integrated case questions · no objectives of its own</div>';
+      }).join('') + (x.ok && x.idle >= STALE ? '<div class="small muted lab-none lab-stale">Last quiz answer here ' + x.idle + ' days ago · the estimate does not lower itself for time away</div>' : '') || '<div class="small muted lab-none">Integrated case questions · no objectives of its own</div>';
       return '<details class="lab-mod' + (x.mod === w ? ' weak' : '') + '" data-mod="' + x.mod + '"' + (modOpen[x.mod] ? ' open' : '') + '><summary class="lab-row"><span class="lab-m">M' + x.mod + '</span><span class="lab-n">' + esc(modName(x.mod)) + '</span>' +
-        '<span class="lab-v">' + (d ? '<span class="lab-d ' + (t.delta > 0 ? 'up' : 'down') + '">' + d + '</span> ' : '') + esc(x.label) + '</span>' + bar(x) + '</summary>' + inner + '</details>';
+        '<span class="lab-v">' + (x.ok && x.idle >= STALE ? '<span class="lab-idle" title="Last quiz answer ' + x.idle + ' days ago">' + x.idle + 'd ago</span> ' : '') + (d ? '<span class="lab-d ' + (t.delta > 0 ? 'up' : 'down') + '">' + d + '</span> ' : '') + esc(x.label) + '</span>' + bar(x) + '</summary>' + inner + '</details>';
     }).join('');
     return '<div class="sub">FP513 topic forecast · lab</div><div class="lab-head"><div class="lab-top">' + head + '</div>' +
       (target ? '<button type="button" class="btn" data-lab="start" data-mod="' + target + '">' + (w ? 'Start on Module ' + w + (wl ? ' · ' + esc(wl.id) : '') : 'Start where I have least evidence · M' + target) + ' →</button>' : '') + '</div>' + dueHtml() +
       '<div class="small muted" id="labCover">' + measured + ' of ' + r.length + ' modules measured · ' + loMeasured + ' of ' + lr.length + ' objectives · recent quiz answers count more · a practice estimate, not a pass probability</div>' +
       '<details class="lab-det"' + (detOpen ? ' open' : '') + '><summary>All ' + r.length + ' modules · tap one for its objectives</summary>' + list + '</details>';
   }
-  var detOpen = false, modOpen = {};
+  var detOpen = false, modOpen = {}, STALE = 14;
   function renderForecast() {
     if (!FC) return;
     var el = document.getElementById('labForecast');
@@ -189,6 +215,12 @@
     return x.seen + ' graded cards · due today: <b>' + x.fsrsDue + '</b> FSRS at ' + Math.round(c.target * 100) + '% (current scheduler ' + x.sm2Due + ') · steady load <b>' +
       x.fsrsPerDay.toFixed(1) + '</b>/day (current ' + x.sm2PerDay.toFixed(1) + ') · estimated recall today ' + Math.round(x.recall * 100) + '%';
   }
+  function questionLine() {
+    var c = cfg(); if (!c.fsrs) return '';
+    var x = questionWorkload(c.target); if (!x.replayed) return '';
+    return '<div class="small muted" id="labQStat">Quiz questions, comparison only: ' + x.replayed + ' tracked · due today <b>' + x.fsrsDue + '</b> by FSRS (coach ladder ' + x.ladderDue + ') · steady load <b>' +
+      x.fsrsPerDay.toFixed(1) + '</b>/day (ladder ' + x.ladderPerDay.toFixed(1) + ') · estimated recall today ' + Math.round(x.recall * 100) + '% · your question reviews still follow the coach ladder</div>';
+  }
   function renderSettings() {
     var host = document.querySelector('#mobile .card'); if (!host) return;
     var box = document.getElementById('labSettings');
@@ -208,7 +240,7 @@
       (FC ? '<label class="lab-opt"><input type="checkbox" id="labWeak"' + (c.weak ? ' checked' : '') + '><span>Start FP513 sessions on my weakest measured module<span class="small muted"> · a module or objective you pick by hand still wins</span></span></label>' : '') +
       (F ? '<label class="lab-opt"><input type="checkbox" id="labFsrs"' + (c.fsrs ? ' checked' : '') + '><span>FSRS review dates for flashcards<span class="small muted"> · adds a “Due for review” card filter; your current scheduler keeps running, so turning this off loses nothing</span></span></label>' +
         '<label class="lab-opt"><span>Recall target</span><select id="labTarget"' + (c.fsrs ? '' : ' disabled') + '>' + TARGETS.map(function (t) { return '<option value="' + t + '"' + (t === c.target ? ' selected' : '') + '>' + Math.round(t * 100) + '%</option>'; }).join('') + '</select></label>' +
-        '<div class="small muted" id="labStat">' + statLine() + '</div>' : '');
+        '<div class="small muted" id="labStat">' + statLine() + '</div>' + questionLine() : '');
   }
 
   var css = document.createElement('style'); css.id = 'labCss';
@@ -217,7 +249,7 @@
     '#labForecast .lab-det>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}' +
     '#labForecast .lab-mod>summary{list-style:none;cursor:pointer;min-height:44px;font-weight:400}#labForecast .lab-mod>summary::-webkit-details-marker{display:none}' +
     '.lab-lo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:6px 0 6px 14px}.lab-lo .lab-n{white-space:normal}.lab-lo.weak .lab-n b{color:var(--bad,#b3402b)}.lab-none{padding:6px 0 8px 14px}' +
-    '.lab-d{font-weight:700}.lab-d.up{color:var(--good,#2e7d4f)}.lab-d.down{color:var(--bad,#b3402b)}' +
+    '.lab-idle{color:var(--warn,#c98a1b);font-weight:600}.lab-d{font-weight:700}.lab-d.up{color:var(--good,#2e7d4f)}.lab-d.down{color:var(--bad,#b3402b)}' +
     '.lab-due{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:2px 0 8px;padding:8px 0;border-top:1px solid var(--line,#e5d9c5)}.lab-due>span{min-width:0;flex:1 1 180px}.lab-due .btn{min-height:44px}' +
     '.lab-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:7px 0;border-top:1px solid var(--line,#e5d9c5)}' +
     '.lab-mod.weak .lab-m{color:var(--bad,#b3402b)}.lab-m{font-weight:700}.lab-n{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -236,6 +268,6 @@
     var nav0 = window.CFPCoach.onNavigate;
     window.CFPCoach.onNavigate = function (t) { var o = nav0.apply(this, arguments); if (t === 'mobile') try { renderSettings(); } catch (e) {} return o; };
   }
-  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
+  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, questionWorkload: questionWorkload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll); else renderAll();
 })();
