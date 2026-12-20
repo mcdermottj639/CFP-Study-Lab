@@ -182,3 +182,36 @@ test('new shorthand: own/any occupation, Reg Z ↔ Regulation Z, Truth in Lendin
   // the words of the phrase are still indexed, so "occupation" alone keeps finding it
   assert.ok(C.tokens('own occupation', { index: 1 }).some((x) => x.t === 'occupation'));
 });
+
+test('shorthand the material defines: ACV, HPR, IPS, NOI, GDP, ADL … meet their spelled-out phrase', () => {
+  const t = (s) => C.tokens(s).map((x) => x.t);
+  assert.deepEqual(t('actual cash value'), ['acv']); assert.deepEqual(t('holding period return'), ['hpr']);
+  assert.deepEqual(t('investment policy statement'), ['ips']); assert.deepEqual(t('net operating income'), ['noi']);
+  assert.deepEqual(t('gross domestic product'), ['gdp']); assert.deepEqual(t('activities of daily living'), ['adl']);
+  assert.deepEqual(t('ADLs'), ['adl']); assert.deepEqual(t('long-term disability'), ['ltd']); assert.deepEqual(t('long-term care'), ['ltc']);
+  assert.deepEqual(t('equity-indexed annuity'), ['eia']); assert.deepEqual(t('equity-indexed universal life'), ['eiul']);
+  // present value / future value / disability income stay plain words (as shorthand they pushed the right result down)
+  assert.deepEqual(t('present value'), ['present', 'valu']); assert.deepEqual(t('disability income'), ['disability', 'incom']);
+  const ix = C.buildIndex([
+    { id: 'a', title: 'Insurance Limits', text: 'ACV = replacement cost minus depreciation.' },
+    { id: 'b', title: 'Homeowners', text: 'The roof is settled at actual cash value, not replacement cost.' },
+    { id: 'c', title: 'Whole Life', text: 'Cash value grows tax deferred; the actual premium is level.' }
+  ]);
+  // both spellings find both items, and the item that only shares the everyday words is not a match
+  assert.deepEqual(C.search(ix, 'actual cash value').hits.map((h) => h.doc.id).sort(), ['a', 'b']);
+  assert.deepEqual(C.search(ix, 'acv').hits.map((h) => h.doc.id).sort(), ['a', 'b']);
+  // a pasted question keeps the phrase as one key term even though each of its words is common
+  const kt = C.keyTerms(ix, 'After a storm the couple learned that their policy pays actual cash value on the roof. What does actual cash value mean for the claim they are about to file?', 10);
+  assert.ok(kt.some((x) => x.t === 'acv'));
+});
+
+test('a typed phrase that is shorthand keeps its words as optional terms: they rank, they never filter', () => {
+  const ix = C.buildIndex([
+    { id: 'def', title: 'Holding Period Return', text: 'What is the holding period return formula? HPR = (ending value - beginning value + income) / beginning value.' },
+    { id: 'aside', title: 'Return building blocks', text: 'Annualize an HPR with the geometric formula. HPR is not annual. Compare HPR only over equal periods. HPR ignores time.' },
+    { id: 'none', title: 'Bond holding', text: 'The holding period for a long-term gain is more than one year; the return is taxed at lower rates.' }
+  ]);
+  const r = C.search(ix, 'holding period return');
+  assert.deepEqual(r.hits.map((h) => h.doc.id), ['def', 'aside']);
+  assert.equal(r.partial, false);
+});

@@ -80,7 +80,24 @@
     ['coi', 'cost of insurance'], ['ad&d', 'accidental death dismemberment'],
     ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['moop', 'out of pocket max'], ['moop', 'max out of pocket'], ['oop', 'out of pocket'],
     ['ownocc', 'own occupation'], ['ownocc', 'own occ'], ['anyocc', 'any occupation'], ['anyocc', 'any occ'],
-    ['regz', 'regulation z'], ['regz', 'reg z'], ['tila', 'truth in lending act'], ['tila', 'truth in lending']
+    ['regz', 'regulation z'], ['regz', 'reg z'], ['tila', 'truth in lending act'], ['tila', 'truth in lending'],
+    // Shorthand the study material itself defines in brackets (search lab, Dec 19 2026). Phrases made only of everyday
+    // words ("holding period return", "actual cash value") used to lose every word to the too-common filter in a paste.
+    // Left out on purpose: pv, fv, di, vl (measured: pushed the right result from 1st to 2nd), go, tips, sec, rc.
+    ['acv', 'actual cash value'], ['pap', 'personal auto policy'], ['bop', 'businessowners policy'],
+    ['bop', 'business owners policy'], ['eia', 'equity indexed annuity'], ['eiul', 'equity indexed universal life'],
+    ['boe', 'business overhead expense'], ['nar', 'net amount at risk'], ['nfip', 'national flood insurance program'],
+    ['cpp', 'commercial package policy'], ['plup', 'personal liability umbrella policy'], ['um', 'uninsured motorist'],
+    ['uim', 'underinsured motorist'], ['ltd', 'long term disability'], ['std', 'short term disability'],
+    ['adl', 'activities of daily living'], ['hlv', 'human life value'], ['glwb', 'guaranteed lifetime withdrawal benefit'],
+    ['gmib', 'guaranteed minimum income benefit'], ['gmab', 'guaranteed minimum accumulation benefit'],
+    ['gmwb', 'guaranteed minimum withdrawal benefit'], ['rila', 'registered index linked annuity'],
+    ['gdp', 'gross domestic product'], ['fmv', 'fair market value'], ['fcra', 'fair credit reporting act'],
+    ['ecoa', 'equal credit opportunity act'], ['fcba', 'fair credit billing act'], ['apr', 'annual percentage rate'],
+    ['aotc', 'american opportunity tax credit'], ['ear', 'effective annual rate'], ['hpr', 'holding period return'],
+    ['oid', 'original issue discount'], ['noi', 'net operating income'], ['ips', 'investment policy statement'],
+    ['taa', 'tactical asset allocation'], ['roe', 'return on equity'], ['eps', 'earnings per share'],
+    ['dca', 'dollar cost averaging'], ['drip', 'dividend reinvestment plan']
   ];
   var ALIAS = { copayment: 'copay', copayments: 'copay', copays: 'copay', ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
 
@@ -154,6 +171,9 @@
         // Indexed text keeps the phrase's own words too, so "qualified longevity annuity" (no "contract")
         // still finds a card that spells out "Qualified Longevity Annuity Contract (QLAC)".
         if (opts.index) for (var q = 0; q < hit.toks.length; q++) if (!STOP[ws[i + q]] && !STOP[hit.toks[q]]) out.push({ t: hit.toks[q], w: ws[i + q] });
+        // A typed search that spells the phrase out keeps its words as optional terms: they never filter a result out,
+        // but a card that spells the phrase out still ranks above one that only mentions the shorthand in passing.
+        if (opts.soft) for (var q2 = 0; q2 < hit.toks.length; q2++) if (!STOP[ws[i + q2]] && !STOP[hit.toks[q2]]) out.push({ t: hit.toks[q2], w: ws[i + q2], soft: 1 });
         i += hit.toks.length - 1; continue;
       }
       var t = st[i];
@@ -305,13 +325,15 @@
     var terms;
     if (typeof query === 'string') {
       var seen = Object.create(null);
-      terms = tokens(query).filter(function (x) { if (seen[x.t]) return false; seen[x.t] = 1; return true; });
+      var all0 = tokens(query, { soft: 1 }), hard = Object.create(null);
+      all0.forEach(function (x) { if (!x.soft) hard[x.t] = 1; });
+      terms = all0.filter(function (x) { if (seen[x.t] || (x.soft && hard[x.t])) return false; seen[x.t] = 1; return true; });
     } else terms = query.terms || [];
     if (!terms.length) return { hits: [], terms: [], partial: false };
     var groups = terms.map(function (x) {
       var alts = expand(ix, x.t);
       var w = alts.length ? Math.max(0.4, idf(ix, alts[0].t)) : 0;
-      return { t: x.t, w: w, alts: alts, word: x.w };
+      return { t: x.t, w: x.soft ? w * 1 : w, alts: alts, word: x.w, soft: x.soft };
     }).filter(function (g) { return g.alts.length; });
     var totalW = groups.reduce(function (s, g) { return s + g.w; }, 0);
     if (!groups.length) return { hits: [], terms: terms, groups: [], partial: false };
@@ -328,7 +350,7 @@
           var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
           if (s > best) { best = s; bt = a.t; }
         }
-        if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t]) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
+        if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t] && !g.soft) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
       });
       if (!nGot) return;
       var cov = totalW ? got / totalW : 0;
@@ -341,7 +363,7 @@
     });
     var all = groups.length, partial = false;
     if (!opts.paste && all > 1) {
-      var need = groups.filter(function (g) { return !SOFTNUM[g.t]; }).length;
+      var need = groups.filter(function (g) { return !SOFTNUM[g.t] && !g.soft; }).length;
       var full = need ? res.filter(function (r) { return r.req === need; }) : res.filter(function (r) { return r.n === all; });
       if (full.length) res = full; else partial = true;
     }

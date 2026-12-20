@@ -41,7 +41,10 @@
     {"id":"fp513-yield-order","c":"FP513","q":"A bond trades at a discount to par. Rank its nominal yield, current yield and yield to maturity from lowest to highest and explain the ordering.","want":"current yield","has":["yield","discount"],"not":["rank","explain"]},
     {"id":"fp513-conversion-value","c":"FP513","q":"Harbor Electric has convertible bonds outstanding. An insurance company analyst follows the agency rating, first call date and after-tax yield of the bonds for a monthly memo. Each $1,000 bond can be swapped for common stock at $25 per share, and the stock closed at $31. What is the conversion value of one bond?","want":"(what is|calculate|compute)[^.?!]*conversion value","type":"mcq","has":["conversion","convertible"],"not":["harbor","analyst","memo"]},
     {"id":"fp512-acv-roof","c":"FP512","q":"After a windstorm tore shingles from the roof of their lake cabin, a couple learned their homeowners policy pays actual cash value on the roof rather than replacement cost. Their contractor quoted $20,000 for a roof that was half way through its useful life. What does actual cash value mean for the claim?","want":"ACV = Replacement Cost|actual cash value[^.]*depreciation|replacement cost (minus|less|−|-) depreciation","has":["replacement"],"not":["windstorm","contractor","cabin"]},
-    {"id":"fp511-referral-fee","c":"FP511","q":"Devon, a chef who just opened a second restaurant, met a CFP professional at a charity dinner. The planner receives a referral fee from a mortgage broker whenever clients refinance. Before recommending the broker, what must the planner tell Devon about this arrangement?","want":"A\\.13|responsibilities when referring","has":["referral"],"not":["devon","restaurant","charity"]}
+    {"id":"fp511-referral-fee","c":"FP511","q":"Devon, a chef who just opened a second restaurant, met a CFP professional at a charity dinner. The planner receives a referral fee from a mortgage broker whenever clients refinance. Before recommending the broker, what must the planner tell Devon about this arrangement?","want":"A\\.13|responsibilities when referring","has":["referral"],"not":["devon","restaurant","charity"]},
+    {"id":"fp513-hpr","c":"FP513","q":"Lena bought 200 shares of a utility at $40, collected $300 of dividends, and sold the shares for $46 after eighteen months while saving for a boat. What is her holding period return?","want":"HPR = \\(","has":["holding period return"],"not":["boat","lena"]},
+    {"id":"fp513-ips-minimum","c":"FP513","q":"A retired teacher and her adviser are drafting an investment policy statement before moving her pension rollover into a new account at the credit union. Which items belong in the investment policy statement at a minimum?","want":"minimum content areas|four purposes","has":["investment policy statement"],"not":["teacher","union"]},
+    {"id":"fp511-gdp-recession","c":"FP511","q":"A reporter covering a factory closing asks which measure totals the market value of goods and services produced inside a country in a year, and what two straight quarterly declines in gross domestic product are called.","want":"recession","has":["gross domestic product"],"not":["reporter","factory"]}
   ],
   "_typed": "Typed short searches (2-3 words, a typo, shorthand, a number written either way), added Dec 17 2026. ORIGINAL wording. Scored separately from the pasted cases, with their own floors: a case passes when a result matching `want` is in the top 3.",
   "typed": [
@@ -62,6 +65,9 @@
     {"id":"t-fp513-sharpe","c":"FP513","q":"sharp ratio","want":"Sharpe"},
     {"id":"t-fp513-dwr","c":"FP513","q":"dollar weighted","want":"dollar-weighted"},
     {"id":"t-fp513-sd-typo","c":"FP513","q":"standard deviaton","want":"standard deviation"},
-    {"id":"t-fp513-zero","c":"FP513","q":"zero coupon bond","want":"zero-coupon"}
+    {"id":"t-fp513-zero","c":"FP513","q":"zero coupon bond","want":"zero-coupon"},
+    {"id":"t-fp512-acv","c":"FP512","q":"actual cash value","want":"ACV = replacement cost"},
+    {"id":"t-fp513-noi","c":"FP513","q":"net operating income cap rate","want":"NOI"},
+    {"id":"t-fp513-hpr","c":"FP513","q":"holding period return","want":"HPR = \\(ending value"}
   ]
 }
