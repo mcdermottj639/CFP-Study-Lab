@@ -198,3 +198,36 @@ test('quiz-question comparison: FSRS vs the coach ladder from saved answers, sho
   assert.equal(off.$('#labQStat'), null);
   assert.deepEqual(a.errors.concat(off.errors), []);
 });
+
+test('Studio snapshot: weakest module as numbers only; switch off leaves the course focus alone, on moves it; labweak starts there', async () => {
+  const a = await open(LEGACY);
+  assert.equal(a.eval('StudyMetrics.snapshot().lab.weak'), null, 'nothing measured: no row');
+  a.eval(SEED); a.eval('seed(6, 20, 8); seed(1, 20, 18); save()');
+  const off = JSON.parse(a.eval('JSON.stringify(StudyMetrics.snapshot())'));
+  assert.equal(off.lab.weak.mod, 6); assert.equal(off.lab.weak.pct, Math.round(a.eval('CFPLAB.forecast().filter(r => r.mod === 6)[0].p') * 100));
+  assert.equal(off.lab.measured, 2); assert.equal(off.lab.total, 9); assert.equal(off.lab.on, false); assert.equal(off.lab.weak.delta, null);
+  assert.notEqual(off.focus.mod, 6, 'off: the course recommendation stays'); assert.ok(!off.focus.lab);
+  const keys = a.eval('S.attempts.map(x => x.questionKey).filter(k => k && k.length > 12)');
+  keys.forEach((k) => assert.ok(!JSON.stringify(off.lab).includes(k), 'no question keys leave the app'));
+  const before = a.eval('JSON.stringify(S)');
+  a.eval('CFPLAB.set({ weak: true })');
+  const on = JSON.parse(a.eval('JSON.stringify(StudyMetrics.snapshot())'));
+  assert.equal(on.focus.mod, 6); assert.equal(on.focus.lab, true); assert.match(String(on.focus.id), /^6\.\d+\.\d+$/);
+  assert.equal(a.eval('JSON.stringify(S)'), before, 'reading the snapshot writes nothing');
+  a.eval(`FP513COURSE.select({ lo: 'LO 2.1.1' })`);
+  assert.equal(JSON.parse(a.eval('JSON.stringify(StudyMetrics.snapshot().focus)')).mod, 2, 'a hand pick wins');
+  a.eval(`localStorage.removeItem('cfp:fp513-sel'); CFPLAB.set({ weak: false })`);
+  assert.equal(a.eval('StudyMetrics.action("labweak")'), true);
+  assert.equal(a.eval('S.coach.active.focus.course'), 'FP513'); assert.equal(a.eval('+S.coach.active.focus.mod'), 6);
+  assert.ok(!a.eval('StudyMetrics.snapshot().focus.lab'), 'an active session is never re-pointed');
+  assert.deepEqual(a.errors, []);
+});
+
+test('trend chip needs new answers in the last 7 days: old answers alone show no change', async () => {
+  const a = await open(LEGACY); a.eval(SEED);
+  a.eval('seed(4, 20, 9); S.attempts.forEach(x => { if (x.mod === "FP513") x.ts = Date.now() - 20 * 86400000; }); save(); go("dash")');
+  const t = JSON.parse(a.eval('JSON.stringify(CFPLAB.trend().filter(r => r.mod === 4)[0])'));
+  assert.equal(t.added, 0);
+  assert.equal(a.$('#labForecast .lab-mod[data-mod="4"] .lab-d'), null); assert.doesNotMatch(a.$('#labForecast .lab-top').textContent, /in 7 days/);
+  assert.equal(a.eval('StudyMetrics.snapshot().lab.weak.delta'), null);
+});

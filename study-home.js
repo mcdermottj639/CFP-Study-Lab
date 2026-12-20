@@ -244,6 +244,18 @@ function today() {
         tag(d.active ? 'Resume' : d.due ? 'Due' : 'Practice', d.due ? 'rust' : ''),
         'warm',
       ) +
+      (d.lab?.weak
+        ? action(
+            'trend',
+            'Weakest module · M' + homeNum(d.lab.weak.mod) + ' · ' + homeNum(d.lab.weak.pct) + '%',
+            esc(d.lab.weak.name) +
+              (d.lab.weak.delta ? ' · ' + (d.lab.weak.delta > 0 ? '▲ +' : '▼ −') + Math.abs(d.lab.weak.delta) + ' in 7 days' : '') +
+              ' · Start coach here',
+            "native('labweak')",
+            tag('Lab'),
+            'warm',
+          )
+        : '') +
       (weak
         ? action(
             'trend',

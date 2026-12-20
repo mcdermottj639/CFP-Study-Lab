@@ -5,6 +5,7 @@
  *    (default 0.90). The current SM-2 scheduler stays the default and keeps writing S.cards exactly
  *    as before; FSRS memory lives in its own localStorage key, so switching back loses nothing.
  * 3. Comparison only: what FSRS would ask for on quiz questions vs the coach's 1/3/7/14/30-day ladder (Settings line).
+ * 4. Studio's Today shows the weakest measured module (snapshot gets a `lab` block; 'labweak' action starts there).
  * Never writes S, never grades, never changes content. Everything here is read-only toward saved
  * progress except two lab keys: 'cfp:lab:v1' (settings) and 'cfp:lab:fsrs:v1' (FSRS card memory). */
 (function () {
@@ -160,11 +161,11 @@
   function forecastHtml() {
     var r = rows(), lr = loRows(), tr = trendRows(), measured = r.filter(function (x) { return x.ok; }).length, w = weakMeasured(r), target = w || FC.weakest(r), wr = r.filter(function (x) { return x.mod === w; })[0];
     var loMeasured = lr.filter(function (x) { return x.ok; }).length, wl = w ? weakLo(w, lr, r) : null, wt = tr.filter(function (x) { return x.mod === w; })[0];
-    var head = w ? '<b>Weakest: Module ' + w + ' · ' + Math.round(wr.p * 100) + '%</b><span class="small muted"> ' + esc(modName(w)) + (wt && wt.delta != null && pts(wt.delta) ? ' · ' + pts(wt.delta) + ' in 7 days' : '') + '</span>' +
+    var head = w ? '<b>Weakest: Module ' + w + ' · ' + Math.round(wr.p * 100) + '%</b><span class="small muted"> ' + esc(modName(w)) + (wt && wt.delta != null && wt.added > 0 && pts(wt.delta) ? ' · ' + pts(wt.delta) + ' in 7 days' : '') + '</span>' +
         (wl ? '<div class="small" id="labWeakLo">Weakest objective: <b>' + esc(wl.id) + '</b> · ' + Math.round(wl.p * 100) + '% <span class="muted">' + esc(wl.title) + '</span></div>' : '')
       : '<b>Not enough answers yet</b><span class="small muted"> ' + FC.MIN + ' different quiz questions in a module unlock its forecast</span>';
     var list = r.map(function (x) {
-      var t = tr.filter(function (y) { return y.mod === x.mod; })[0], d = t && t.delta != null ? pts(t.delta) : '';
+      var t = tr.filter(function (y) { return y.mod === x.mod; })[0], d = t && t.delta != null && t.added > 0 ? pts(t.delta) : '';
       var inner = lr.filter(function (l) { return l.mod === x.mod; }).map(function (l) {
         return '<div class="lab-lo' + (wl && l.id === wl.id ? ' weak' : '') + '"><span class="lab-n"><b>' + esc(l.id.replace(/^LO /, '')) + '</b> ' + esc(l.title) + '</span><span class="lab-v">' + esc(l.label) + '</span>' + bar(l) + '</div>';
       }).join('') + (x.ok && x.idle >= STALE ? '<div class="small muted lab-none lab-stale">Last quiz answer here ' + x.idle + ' days ago · the estimate does not lower itself for time away</div>' : '') || '<div class="small muted lab-none">Integrated case questions · no objectives of its own</div>';
@@ -205,6 +206,40 @@
         }
       } catch (e) {}
       return launch0.call(this, min, kind, ov, replace);
+    };
+  }
+
+  /* ---------- Studio (the first screen since v2.121) ---------- */
+  // The Studio page reads StudyMetrics.snapshot(). Add the forecast's weakest measured module as numbers and ids only
+  // (no question text or keys), and a 'labweak' action that starts the coach there. With the "start on my weakest
+  // module" switch on (and nothing picked by hand) the snapshot's focus follows it, so the Studio headline names the
+  // module the session will really open. Reads only; the course's own recommendation is untouched when the switch is off.
+  function studioLab() {
+    var r = rows(), w = weakMeasured(r); if (!w) return { weak: null, measured: 0, total: r.length, on: cfg().weak };
+    var wr = r.filter(function (x) { return x.mod === w; })[0], l = weakLo(w, null, r), t = trendRows().filter(function (x) { return x.mod === w; })[0];
+    return { weak: { mod: w, name: modName(w), pct: Math.round(wr.p * 100), n: wr.q, idle: wr.idle, lo: l ? l.id.replace(/^LO /, '') : null, delta: t && t.delta != null && t.added > 0 ? Math.round(t.delta * 100) : null },
+      measured: r.filter(function (x) { return x.ok; }).length, total: r.length, on: cfg().weak };
+  }
+  var SM = window.StudyMetrics;
+  if (SM && typeof SM.snapshot === 'function' && FC) {
+    var snap0 = SM.snapshot, act0 = SM.action;
+    SM.snapshot = function () {
+      var m = snap0.apply(this, arguments);
+      try {
+        if (m && m.ready !== false) {
+          m.lab = studioLab();
+          if (m.lab.on && m.lab.weak && !m.active && !(m.focus && m.focus.picked) && !read(SEL_KEY, null)) {
+            var id = m.lab.weak.lo;
+            if (!id) { var first = loList().filter(function (x) { return x.mod === m.lab.weak.mod; })[0]; id = first ? first.id.replace(/^LO /, '') : null; }
+            if (id || m.lab.weak.mod === 9) m.focus = { id: id, mod: m.lab.weak.mod, why: 'weakest measured module', picked: false, lab: true };
+          }
+        }
+      } catch (e) {}
+      return m;
+    };
+    SM.action = function (name) {
+      if (name === 'labweak') { var w = weakMeasured(); if (!w || !window.CFPCoach || !window.CFPCoach.launch) return false; start(w); return true; }
+      return act0.apply(this, arguments);
     };
   }
 
