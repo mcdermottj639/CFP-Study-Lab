@@ -7,8 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 38, top3: 41, top5: 43, mrr: 0.907, keyTerms: 76 }; // Dec 19: 44 cases (3 new shorthand-phrase cases); the 41 older cases: 36/38/40, 0.913, 71/89
-const TFLOOR = { top1: 19, top3: 21, mrr: 0.944 }; // typed short searches (21 cases since Dec 19; the 18 older cases: 17/18, 0.972)
+const FLOOR = { top1: 39, top3: 42, top5: 45, mrr: 0.877, keyTerms: 83 }; // Dec 20: 47 cases (3 new: debt ratio 50th, LTC trigger 1st, protective put 4th); the 44 older cases unchanged: 38/41/43, 0.907, 76/98
+const TFLOOR = { top1: 20, top3: 24, mrr: 0.91 }; // typed short searches (24 cases since Dec 20; the 21 older cases: 20/21, 0.968)
 
 class Local extends ResourceLoader {
   fetch(url) {
@@ -68,11 +68,11 @@ if (process.argv.includes('--score')) {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 44, 'cases are only ever added');
+    assert.ok(s.n >= 47, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));
-    assert.ok(s.typed.n >= 21, 'typed cases are only ever added');
+    assert.ok(s.typed.n >= 24, 'typed cases are only ever added');
     assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
     ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
   });

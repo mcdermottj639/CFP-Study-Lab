@@ -299,9 +299,10 @@
   }
 
   // Is the pasted question asking for a number? Then a worked question or formula is the best match.
+  // "What return should she require", "what current yield does it offer" ask for a number too (search lab, Dec 20 2026).
   function pasteKind(text) {
     var s = plain(text), nums = (s.match(/\$\s?\d|\d\s?%|\b\d{1,3}(?:,\d{3})+\b/g) || []).length;
-    return nums >= 2 && /\b(how much|calculate|compute|what (?:is|are|was|will be|would be) (?:the|his|her|their) |amount|must \w+ pay|will \w+ (?:pay|receive|owe))\b/i.test(s) ? 'calc' : 'concept';
+    return nums >= 2 && /\b(how much|calculate|compute|what (?:is|are|was|will be|would be) (?:the|his|her|their) |amount|must \w+ pay|what (?:\w+ ){0,2}(?:return|rate|yield|price|value|ratio|percentage|range|payment|premium|gain|basis) |will \w+ (?:pay|receive|owe))\b/i.test(s) ? 'calc' : 'concept';
   }
 
   // How much each kind of result counts. Readers explain, so they lead by default; when the pasted question
@@ -335,6 +336,7 @@
       var w = alts.length ? Math.max(0.4, idf(ix, alts[0].t)) : 0;
       return { t: x.t, w: x.soft ? w * 1 : w, alts: alts, word: x.w, soft: x.soft };
     }).filter(function (g) { return g.alts.length; });
+    var maxW = groups.reduce(function (m, g) { return Math.max(m, g.w); }, 0) || 1;
     var totalW = groups.reduce(function (s, g) { return s + g.w; }, 0);
     if (!groups.length) return { hits: [], terms: terms, groups: [], partial: false };
     var res = [];
@@ -347,7 +349,9 @@
           // Title boost: strong for a typed search (2-3 words naming a topic), small for a pasted question —
           // one of ten pasted key terms in a title ("performance") is weak evidence and used to outrank the
           // result that matched the question's specific words (search lab, Dec 11 2026: 2.2 → 0.5 in paste mode).
-          var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
+          // Typed: the boost follows the word's rarity among the typed words, so a title that holds only the common
+          // word ("bias" in "anchoring bias") no longer outranks the item about the rare one (search lab, Dec 20 2026).
+          var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2 * g.w / maxW) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
           if (s > best) { best = s; bt = a.t; }
         }
         if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t] && !g.soft) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }

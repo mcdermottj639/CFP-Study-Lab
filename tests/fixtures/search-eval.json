@@ -44,7 +44,10 @@
     {"id":"fp511-referral-fee","c":"FP511","q":"Devon, a chef who just opened a second restaurant, met a CFP professional at a charity dinner. The planner receives a referral fee from a mortgage broker whenever clients refinance. Before recommending the broker, what must the planner tell Devon about this arrangement?","want":"A\\.13|responsibilities when referring","has":["referral"],"not":["devon","restaurant","charity"]},
     {"id":"fp513-hpr","c":"FP513","q":"Lena bought 200 shares of a utility at $40, collected $300 of dividends, and sold the shares for $46 after eighteen months while saving for a boat. What is her holding period return?","want":"HPR = \\(","has":["holding period return"],"not":["boat","lena"]},
     {"id":"fp513-ips-minimum","c":"FP513","q":"A retired teacher and her adviser are drafting an investment policy statement before moving her pension rollover into a new account at the credit union. Which items belong in the investment policy statement at a minimum?","want":"minimum content areas|four purposes","has":["investment policy statement"],"not":["teacher","union"]},
-    {"id":"fp511-gdp-recession","c":"FP511","q":"A reporter covering a factory closing asks which measure totals the market value of goods and services produced inside a country in a year, and what two straight quarterly declines in gross domestic product are called.","want":"recession","has":["gross domestic product"],"not":["reporter","factory"]}
+    {"id":"fp511-gdp-recession","c":"FP511","q":"A reporter covering a factory closing asks which measure totals the market value of goods and services produced inside a country in a year, and what two straight quarterly declines in gross domestic product are called.","want":"recession","has":["gross domestic product"],"not":["reporter","factory"]},
+    {"id":"fp511-debt-ratio","c":"FP511","q":"A young couple, both nurses, have gross monthly income of $9,000. Their mortgage payment with taxes and insurance is $2,300, and they also pay $450 on a car loan and $250 on student loans. Their realtor says they are fine. What is their total debt to income ratio, and does it meet the common 36% guideline?","want":"36%","type":"mcq","has":["debt"],"not":["nurses","realtor"]},
+    {"id":"fp512-ltc-trigger","c":"FP512","q":"Evelyn, a retired librarian, fell in her garden and now needs help bathing and dressing. Her son, a truck driver, wonders whether her tax-qualified long-term care policy will begin to pay. What must a licensed practitioner certify for benefits to be triggered?","want":"(ADL|activities of daily living)[\\s\\S]*(2 of|two of|90)","has":["ltc"],"not":["librarian","garden"]},
+    {"id":"fp513-protective-put","c":"FP513","q":"Hank inherited 500 shares of a utility stock from his aunt, a schoolteacher, and worries the price may drop before he sells next spring. His barber suggested buying insurance on the shares. Which option strategy protects against a decline while keeping the upside?","want":"protective put","has":["protects"],"not":["barber","aunt"]}
   ],
   "_typed": "Typed short searches (2-3 words, a typo, shorthand, a number written either way), added Dec 17 2026. ORIGINAL wording. Scored separately from the pasted cases, with their own floors: a case passes when a result matching `want` is in the top 3.",
   "typed": [
@@ -68,6 +71,9 @@
     {"id":"t-fp513-zero","c":"FP513","q":"zero coupon bond","want":"zero-coupon"},
     {"id":"t-fp512-acv","c":"FP512","q":"actual cash value","want":"ACV = replacement cost"},
     {"id":"t-fp513-noi","c":"FP513","q":"net operating income cap rate","want":"NOI"},
-    {"id":"t-fp513-hpr","c":"FP513","q":"holding period return","want":"HPR = \\(ending value"}
+    {"id":"t-fp513-hpr","c":"FP513","q":"holding period return","want":"HPR = \\(ending value"},
+    {"id":"t-fp512-replacement-cost","c":"FP512","q":"replacement cost","want":"replacement cost"},
+    {"id":"t-fp512-term-insurance","c":"FP512","q":"term insurance","want":"term (life )?insurance"},
+    {"id":"t-fp511-five-year","c":"FP511","q":"5 year rule","want":"5-year|five-year"}
   ]
 }

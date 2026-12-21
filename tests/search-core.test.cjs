@@ -215,3 +215,19 @@ test('a typed phrase that is shorthand keeps its words as optional terms: they r
   assert.deepEqual(r.hits.map((h) => h.doc.id), ['def', 'aside']);
   assert.equal(r.partial, false);
 });
+
+test('a pasted question that asks "what return / yield / price …" with two amounts wants a number (search lab, Dec 20 2026)', () => {
+  assert.equal(C.pasteKind('The market should return 9% and bills yield 3%. What return should an investor require from a fund with a beta of 1.4?'), 'calc');
+  assert.equal(C.pasteKind('A bond with a 6% coupon trades at $920. What current yield does it offer?'), 'calc');
+  assert.equal(C.pasteKind('What return measure removes the effect of deposits and withdrawals?'), 'concept');
+  assert.equal(C.pasteKind('Which statement about the 80% coinsurance clause on a $300,000 home is correct?'), 'concept');
+});
+
+test('typed search: a title that holds only the common word does not outrank the item about the rare word', () => {
+  const docs = [{ id: 'rare', title: 'Behavioral finance', text: 'Anchoring bias: clinging to a first number such as a purchase price.' },
+    { id: 'common', title: 'Recency bias', text: 'Recent events get too much weight; compare with anchoring on a first number.' }];
+  for (let i = 0; i < 12; i++) docs.push({ id: 'b' + i, title: 'Bias ' + i, text: 'Another bias that investors show.' });
+  const r = C.search(C.buildIndex(docs), 'anchoring bias');
+  assert.equal(r.hits[0].doc.id, 'rare');
+  assert.equal(C.search(C.buildIndex(docs), 'recency bias').hits[0].doc.id, 'common');
+});
