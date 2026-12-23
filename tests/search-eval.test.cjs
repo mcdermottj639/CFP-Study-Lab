@@ -7,8 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 39, top3: 42, top5: 45, mrr: 0.877, keyTerms: 83 }; // Dec 20: 47 cases (3 new: debt ratio 50th, LTC trigger 1st, protective put 4th); the 44 older cases unchanged: 38/41/43, 0.907, 76/98
-const TFLOOR = { top1: 20, top3: 24, mrr: 0.91 }; // typed short searches (24 cases since Dec 20; the 21 older cases: 20/21, 0.968)
+const FLOOR = { top1: 40, top3: 44, top5: 47, mrr: 0.851, keyTerms: 92 }; // Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83)
+const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
 class Local extends ResourceLoader {
   fetch(url) {
@@ -68,7 +68,7 @@ if (process.argv.includes('--score')) {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 47, 'cases are only ever added');
+    assert.ok(s.n >= 50, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));

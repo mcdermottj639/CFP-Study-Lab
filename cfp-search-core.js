@@ -188,6 +188,55 @@
     return out;
   }
 
+  // ---- the measure a question asks for (search lab, Dec 23 2026) ----
+  // "What is the conversion value of one bond?" names what the answer is about; the rating, the call date and the
+  // analyst are side facts. Used in paste mode only. Counted: the phrase after "what is the", "calculate the",
+  // "what ... does/would", or inside "what does ... mean". "What is this called?" and "which rule ..." ask FOR a name,
+  // so they give nothing.
+  var ASKEND = toSet('if when that who whom which does did do is are was were should would can could must will may mean means after before as using under assuming than while because used based be has have had it he she they you i we not where during until these those but');
+  function askSentence(text) {
+    var s = plain(text).replace(/\b(Mr|Mrs|Ms|Dr|St|vs|Inc|Co|U\.S)\./g, '$1').match(/[^.!?]*(?:\.\d[^.!?]*)*[.!?]?/g) || [];
+    for (var i = s.length - 1; i >= 0; i--) if (/\?\s*$/.test(s[i]) || /^\s*(?:calculate|compute|determine|find|estimate)\b/i.test(s[i])) return s[i];
+    return '';
+  }
+  // The words after the trigger, up to the first verb or punctuation mark (at most eight).
+  function askWords(text) {
+    var s = askSentence(text); if (!s || /\b(?:called|known as|termed|named)\b/i.test(s)) return [];
+    var m = /\bwhat (?:does|do|did)\s+(.+?)\s+means?\b/i.exec(s) || /\bwhat\s+(?:is|are|was|were|will be|would be)\s+(.+)$/i.exec(s) ||
+      /\b(?:calculate|compute|determine|find|estimate)\s+(.+)$/i.exec(s) || /\bwhat\s+((?!(?:is|are|was|were|will|would|does|do|did)\b).+)$/i.exec(s);
+    if (!m) return [];
+    var ws = m[1].replace(/[’']s\b/g, ' \u0001 ').replace(/s[’'](?=\s)/g, 's \u0001 ').replace(/-/g, ' ').split(/\s+/), out = [], prep = false;
+    for (var i = 0; i < ws.length && out.length < 8; i++) {
+      var w = ws[i].toLowerCase().replace(/[^a-z0-9&\u0001]/g, '');
+      // An owner: "the bond's conversion value" → what follows it; "the Sharpe ratio of Ana's fund" → what comes before it.
+      if (w === '\u0001') { if (prep) { out.pop(); break; } out = []; continue; }
+      if (!w) continue;
+      if (ASKEND[w]) break;
+      if (/^(?:of|for|on|in|at|to|from|by|with|per)$/.test(w)) prep = true;
+      out.push(w);
+      if (/[,;:?.!()]$/.test(ws[i])) break;
+    }
+    return out;
+  }
+  function askTokens(text) {
+    var seen = Object.create(null);
+    return tokens(askWords(text).join(' ')).map(function (x) { return x.t; }).filter(function (t) { if (seen[t]) return false; seen[t] = 1; return true; });
+  }
+  // The longest run of those words that the material itself names: one title, card front or practice question's own ask
+  // holds all of them ("total debt to income ratio" → debt income ratio). One plain word ("risk", "price") is too
+  // general; one shorthand (HPR, NOI) is enough. A phrase that more than 2% of the material names says too little.
+  function askedFor(ix, text) {
+    var t = askTokens(text), most = Math.max(3, ix.n * 0.02);
+    for (var n = t.length; n > 0; n--) for (var i = 0; i + n <= t.length; i++) {
+      var run = t.slice(i, i + n), c = 0;
+      if (n < 2 && !ABBR_SET[run[0]]) continue;
+      for (var k = 0; k < ix.entries.length && c <= most; k++) if (holdsAll(ix.entries[k].head, run)) c++;
+      if (c && c <= most) return run;
+    }
+    return [];
+  }
+  function holdsAll(head, run) { for (var i = 0; i < run.length; i++) if (!head[run[i]]) return false; return true; }
+
   // ---- index ----
   // docs: [{id, title, text, ...anything}] — text may be HTML; title is weighted higher.
   function buildIndex(docs) {
@@ -198,7 +247,14 @@
       tt.forEach(function (x) { title[x.t] = 1; });
       bt.forEach(function (x, i) { tf[x.t] = (tf[x.t] || 0) + 1; (pos[x.t] = pos[x.t] || []).push(i); });
       Object.keys(tf).forEach(function (k) { df[k] = (df[k] || 0) + 1; if (d.type !== 'mcq') edf[k] = (edf[k] || 0) + 1; });
-      out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length });
+      // head = what the result is about: its title and a card's front, or a practice question's own ask.
+      var head = Object.create(null);
+      if (d.type === 'mcq') askTokens(plain(d.text).split('?')[0] + '?').forEach(function (t) { head[t] = 1; });
+      else {
+        tt.forEach(function (x) { head[x.t] = 1; });
+        if (d.type === 'card') tokens(plain(d.text).split(' \u2014 ')[0], { index: 1 }).forEach(function (x) { head[x.t] = 1; });
+      }
+      out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length, head: head, headN: Object.keys(head).length });
     });
     var vocab = Object.keys(df);
     // edf = how many TEACHING docs (cards, readers, cheat sheets, formulas — everything but question stems) use a term.
@@ -294,8 +350,16 @@
       a.imp = idf(ix, a.ref) * sat * (a.fuzzy ? 0.7 : 1) * (a.abbr ? 1.6 : 1);
       a.score = a.imp * (1 + 0.5 * Math.log(a.n));
     });
-    list.sort(function (a, b) { return b.score - a.score; });
-    return list.slice(0, max).map(function (a) { return { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 }; });
+    // The words of the measure the question asks for always get a slot, and carry the whole phrase to search().
+    var ask = askedFor(ix, text), asked = Object.create(null); ask.forEach(function (t) { asked[t] = 1; });
+    function byScore(a, b) { return b.score - a.score; }
+    var top = list.sort(function (a, b) { return (asked[b.t] || 0) - (asked[a.t] || 0) || byScore(a, b); }).slice(0, max).sort(byScore);
+    ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
+    return top.map(function (a) {
+      var o = { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 };
+      if (asked[a.t]) o.ask = ask;
+      return o;
+    });
   }
 
   // Is the pasted question asking for a number? Then a worked question or formula is the best match.
@@ -325,8 +389,11 @@
     opts = opts || {};
     var terms;
     if (typeof query === 'string') {
-      var seen = Object.create(null);
+      var seen = Object.create(null), digit = Object.create(null);
+      // "5 year rule" typed with a bare digit reads as "five year rule" (an optional number word, see SOFTNUM).
+      query = query.replace(/\b([2-9]|10)\s+(?=[a-z])/gi, function (_, n) { digit[NUMW[n]] = n; return NUMW[n] + ' '; });
       var all0 = tokens(query, { soft: 1 }), hard = Object.create(null);
+      all0.forEach(function (x) { if (digit[x.w]) x.w = digit[x.w]; });
       all0.forEach(function (x) { if (!x.soft) hard[x.t] = 1; });
       terms = all0.filter(function (x) { if (seen[x.t] || (x.soft && hard[x.t])) return false; seen[x.t] = 1; return true; });
     } else terms = query.terms || [];
@@ -339,6 +406,15 @@
     var maxW = groups.reduce(function (m, g) { return Math.max(m, g.w); }, 0) || 1;
     var totalW = groups.reduce(function (s, g) { return s + g.w; }, 0);
     if (!groups.length) return { hits: [], terms: terms, groups: [], partial: false };
+    // A result that is about the measure the question asks for (its title, card front or own ask names it) is lifted,
+    // up to 3x for the whole phrase, less when its title also lists other things. Dropping one of the phrase's chips
+    // switches this off. Search lab, Dec 23 2026: strength 2-4 and damping 0.05-0.2 score about the same.
+    var withAsk = terms.filter(function (x) { return x.ask; }), ask = withAsk.length && withAsk.length === withAsk[0].ask.chips ? withAsk[0].ask : null;
+    var askW = ask ? ask.map(function (t) { return Math.max(0.4, idf(ix, t)); }) : [], askSum = askW.reduce(function (a, b) { return a + b; }, 0);
+    function about(e) {
+      var got = 0; ask.forEach(function (t, i) { if (e.head[t]) got += askW[i]; });
+      return Math.pow(got / askSum, 2) / (1 + 0.1 * Math.max(0, e.headN - ask.length));
+    }
     var res = [];
     ix.entries.forEach(function (e) {
       var sc = 0, got = 0, hits = {}, nGot = 0, nReq = 0, firstPos = [];
@@ -362,7 +438,7 @@
       if (firstPos.length >= 2 && !opts.paste) near = nearBonus(firstPos);
       var lenNorm = 1 + 0.18 * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
-      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW;
+      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1);
       res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, req: nReq, hits: hits });
     });
     var all = groups.length, partial = false;
@@ -459,6 +535,6 @@
   }
 
   return { bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
-    keyTerms: keyTerms, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
+    keyTerms: keyTerms, askedFor: askedFor, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });

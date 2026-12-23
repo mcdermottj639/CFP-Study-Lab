@@ -231,3 +231,37 @@ test('typed search: a title that holds only the common word does not outrank the
   assert.equal(r.hits[0].doc.id, 'rare');
   assert.equal(C.search(C.buildIndex(docs), 'recency bias').hits[0].doc.id, 'common');
 });
+
+/* Search lab, Dec 23 2026: what a pasted question asks for. */
+const ASK_DOCS = [
+  { id: 'calc', type: 'calc', title: 'Convertible bond — conversion value & premium', text: 'Conversion value = shares per bond x stock price.' },
+  { id: 'mcq', type: 'mcq', title: 'Convertibles', text: "Each bond can be exchanged for 40 shares and the stock is at $25. What is the bond's conversion value? $1,000 · $900 — Shares times the stock price." },
+  { id: 'side', type: 'reader', title: 'Convertible bonds and ratings', text: 'A rating agency grades the issuer of convertible bonds. An analyst checks the rating.' },
+  { id: 'sharpe', type: 'card', title: 'Risk measures', text: 'What is the Sharpe ratio? — Excess return per unit of standard deviation.' },
+  { id: 'hpr', type: 'card', title: 'Returns', text: 'What is the holding period return formula? — HPR = (end - start + income) / start.' }
+].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, type: 'card', title: 'Price and value ' + i, text: 'A price note ' + i + ' — Price, value and ratio are common words here.' })));
+test('asked-for measure: only a phrase the material names, never the question\'s side facts or a question that asks for a name', () => {
+  const ix = C.buildIndex(ASK_DOCS), ask = (q) => C.askedFor(ix, 'An analyst wrote a memo about a utility. ' + q).join(' ');
+  assert.equal(ask('What is the conversion value?'), 'conversion valu');
+  assert.equal(ask("What is the utility bond's conversion value today?"), 'conversion valu');
+  assert.equal(ask('Calculate the conversion value using the closing price.'), 'conversion valu');
+  assert.equal(ask("What is the Sharpe ratio of Ana's fund?"), 'sharp ratio', 'the owner after "of" does not hide the measure');
+  assert.equal(ask('What is the 3.5-year holding period return?'), 'hpr', 'one shorthand is enough; a decimal does not end the sentence');
+  assert.equal(ask('What is the conversion value?\nA. $1,000.50\nB. $900\nC. Neither of these'), 'conversion valu', 'pasted answer options change nothing');
+  ['What is the price?', 'What is this conversion value called?', 'Which bond has the higher conversion value?', 'What is the memo deadline?', 'How much does she pay?', 'The conversion value is $1,000.'].forEach((q) => assert.equal(ask(q), '', q));
+});
+test('asked-for measure: it keeps a key-term slot and lifts results about it; dropping its chip switches that off', () => {
+  const ix = C.buildIndex(ASK_DOCS), q = 'An analyst follows the rating of a utility that has issued convertible bonds. Each bond can be exchanged for 40 shares, and the stock is at $25, up from $22. What is the conversion value?';
+  const kt = C.keyTerms(ix, q, 10), on = C.search(ix, { terms: kt }, { paste: true });
+  assert.ok(kt.some((k) => k.t === 'conversion')); assert.ok(['calc', 'mcq'].includes(on.hits[0].doc.id), 'the worked conversion value leads');
+  const plain = C.search(ix, { terms: kt.map((k) => ({ t: k.t, w: k.w })) }, { paste: true });
+  assert.equal(plain.hits[0].doc.id, 'side', 'without it the side facts win (the miss this fixes)');
+  const dropped = kt.filter((k) => k.t !== 'conversion'), off = C.search(ix, { terms: dropped }, { paste: true });
+  assert.equal(off.hits[0].doc.id, 'side'); assert.deepEqual(off.hits.map((h) => h.score), C.search(ix, { terms: dropped.map((k) => ({ t: k.t, w: k.w })) }, { paste: true }).hits.map((h) => h.score));
+  assert.equal(kt.length, new Set(kt.map((k) => k.t)).size); assert.ok(C.keyTerms(ix, q, 3).length <= 3, 'never more terms than asked for');
+});
+test('typed search: a bare digit before a word is an optional number word ("5 year rule" = "five-year rule")', () => {
+  const ix = C.buildIndex([{ id: 'five', title: 'Roth accounts', text: 'The 5-year rule: earnings are tax free only after five years.' }, { id: 'r72', title: 'Rule of 72', text: 'Rule: years to double = 72 / rate. A quick year rule.' }, { id: 'y', title: 'Calendar', text: 'A tax year rule for estates.' }]);
+  const r = C.search(ix, '5 year rule'); assert.equal(r.hits[0].doc.id, 'five'); assert.equal(r.hits.length, 3, 'the number sharpens the order and never filters'); assert.equal(r.partial, false);
+  assert.ok(r.groups.some((g) => g.word === '5') && !r.groups.some((g) => g.word === 'five'), 'the saved term list keeps what was typed');
+});
