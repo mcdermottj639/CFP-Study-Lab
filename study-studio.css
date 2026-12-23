@@ -2087,3 +2087,53 @@ html.pf-side-status[data-pose='book'] #right .moduleTools { gap:8px }
   .localJournal .head { align-items:flex-start }
   .localJournal .grid .card { padding:10px }
 }
+
+/* Lab: weakest-module button under the headline button (study-home.js homeHero) */
+.hero .hpWeak {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #ffffff73;
+  background: #081a45b8;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.hero .hpWeak svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Lab: version and test-copy label beside the date on Today (study-home.js today) */
+.lead .ey:has(.hpVer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.hpVer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--sub);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.hpVer b {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--warm);
+  color: var(--brown);
+  font-weight: 700;
+}

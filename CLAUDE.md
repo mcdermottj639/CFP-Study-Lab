@@ -109,6 +109,13 @@ Sports Hub's `duo.js` (v372–v378); detection rules and Safari scrolling rules 
     `tests/fp513-dom.test.cjs`.
   - Tests: 47/47 node (`NODE_PATH=<jsdom@26>`), `tests/duo-browser.cjs` 51/51. Physical iPhone Duo not verified.
 
+### Study lab controls (branch `lab/study` only — NOT released, no version bump)
+- `study-lab.js` loads last (after `study-learning.js`, with `fsrs-core.js` and `fp513-forecast.js`; all three in `sw.js` `CORE_ASSETS`). It injects its own CSS and never writes `S`.
+- Today: `#labForecast` card before `#coachHome` — FP513 forecast per module from quiz/coach/calc answers (question key → module via `moduleOf`; flashcard self-grades ignored; under 8 different questions shows "not enough data (n)"), with a Start button for the weakest measured module. Since Dec 18: each module row opens its learning objectives (question key → `q.lo`, floor 4 questions), a 7-day change chip (`FP513FORECAST.trend`, computed from the answers' own dates, nothing stored), the Start button also passes the module's weakest measured objective as `lo`, and with FSRS on a "N flashcards due for review" line whose Review button starts the real flashcard runner with the `due` filter. Forecast half-life is 10 days (chosen on `lab/sim-forecast.cjs`).
+- Settings → Study lab (`#labSettings`, both off by default, stored in `localStorage['cfp:lab:v1']`): "Start FP513 sessions on my weakest measured module" (wraps `CFPCoach.launch`; a hand-picked module/objective in `cfp:fp513-sel` wins) and "FSRS review dates for flashcards" + recall target. FSRS memory is `localStorage['cfp:lab:fsrs:v1']`; SM-2 `gradeCard` output is unchanged. The switch adds a `due` option to `#studySession`, handled in `flashcards.js` `buildDeck()` via `CFPLAB.dueTest()`.
+- Studio (Dec 20): `study-lab.js` wraps `StudyMetrics.snapshot()` to add a `lab` block (weakest measured module: numbers, ids and module name only) and a `labweak` action; `study-home.js` `today()` renders one "Weakest module" row from it. With the weakest-start switch on (no hand pick, no active session) the snapshot's `focus` follows the weakest module so the Studio headline matches the session.
+- Tests: `tests/study-lab.test.cjs` (13, jsdom), `tests/fp513-forecast.test.cjs` (10). Plan and log: `LAB-PLAN.md`.
+
 ### v2.122.0 — Full view, interactive readers and cheat sheets
 
 - Full view is the initial mode on every new tab, even if a previous release saved Book or the browser reports a crease. A manual choice is scoped to the current browsing session via `sessionStorage['cfp:duo-mode']`. Settings → Follow fold opts into the existing sensor logic. Explicit URL overrides remain supported. This supersedes the prior default and localStorage behavior.
