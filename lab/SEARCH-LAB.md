@@ -5,12 +5,12 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 
 ## Rules (Jack, Dec 11 2026: "start a nightly 9pm opus lab to fine tune")
 - Fine-tune the search only: matching, key terms for pasted questions, ranking, snippets, shorthand. No new features, no layout changes, no study content changes.
-- One change a night. Keep it only if every node test passes, no case that was in the top 5 falls out, and no score drops. Otherwise `git revert` and log why.
+- Several changes a night are allowed (Dec 17 2026 update; was one a night). Measure each one separately on the same cases, then the combination, then fresh unseen wording. Keep only what holds: every node test passes, no case that was in the top 5 falls out, and no score drops. Otherwise `git checkout` the files back and log why.
 - General rules only. Never special-case a yardstick case, its id or its wording.
 - Yardstick cases are ORIGINAL wording. Never copy Kaplan, textbook or Jack's pasted question text into this public repo.
 - `FLOOR` in the test only goes up.
 
-## Scorecard (32 cases since Dec 12, 1,914 indexed items)
+## Scorecard (pasted questions; 50 cases since Dec 23, 1,914 indexed items)
 | Build | Top 1 | Top 3 | Top 5 (Best match) | MRR | Key-term checks |
 |---|---|---|---|---|---|
 | v2.119.0 (before) | 27 | 28 | 28 | 0.948 | 21/35 |
@@ -18,25 +18,123 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | lab night 1 (Dec 11): paste title boost 0.5 | 27 | 28 | 29 | 0.955 | 32/35 |
 | night 2 (Dec 12): same code, 32 cases (new baseline) | 29 | 30 | 31 | 0.932 | 41/50 |
 | night 3 (Dec 13): more question filler | 29 | 31 | 32 | 0.939 | 46/50 |
+| night 4 (Dec 16): same code, 35 cases (new baseline) | 30 | 34 | 35 | 0.915 | 59/65 |
+| night 5 (Dec 17): old code, 38 cases (new baseline) | 32 | 36 | 37 | 0.899 | 64/76 |
+| night 5 (Dec 17): number words, shorthand, "current" rule, filler | 34 | 37 | 38 | 0.935 | 66/76 |
+| night 6 (Dec 18): same code, 41 cases (new baseline) | 35 | 38 | 39 | 0.897 | 71/89 |
+| night 7 (Dec 19): old code, 44 cases (new baseline) | 35 | 38 | 39 | 0.846 | 74/98 |
+| night 7 (Dec 19): 39 shorthand pairs from the material + optional phrase words | 38 | 41 | 43 | 0.907 | 76/98 |
+| night 8 (Dec 20): 47 cases (new baseline; old and new code score the same on pasted) | 39 | 42 | 45 | 0.877 | 83/107 |
+| Dec 23 extra round: old code, 50 cases (new baseline) | 39 | 42 | 46 | 0.830 | 90/117 |
+| Dec 23 extra round: the measure the question asks for | 40 | 44 | 47 | 0.851 | 92/117 |
+
+Typed short searches (18 cases Dec 17, 21 Dec 19, 24 since Dec 20; pass = top 3):
+| Build | Top 1 | Top 3 | MRR |
+|---|---|---|---|
+| main v2.122.0 (before) | 15 | 18 | 0.898 |
+| night 5 (Dec 17) | 17 | 18 | 0.972 |
+| night 7 (Dec 19): old code, 21 cases (new baseline) | 17 | 19 | 0.861 |
+| night 7 (Dec 19) | 19 | 21 | 0.944 |
+| night 8 (Dec 20): old code, 24 cases (new baseline) | 19 | 24 | 0.889 |
+| night 8 (Dec 20): title boost follows the word's rarity | 20 | 24 | 0.910 |
+| Dec 23 extra round: a typed digit is an optional number word | 21 | 24 | 0.931 |
 
 ## Best build so far
-Code: night 3 (Dec 13) = v2.120.0 + paste title boost 0.5 (night 1) + filler words happen/since/bought/extra/let (night 3). 32 cases: top 1 29, top 3 31, top 5 32/32, MRR 0.939, key terms 46/50.
+Code: Dec 23 extra round = night 8 + the measure a pasted question asks for (gets a key-term slot and lifts results about it) + typed digits as optional number words + a cleaner saved term list, on `lab/search` only; NOT in main (main = v2.122.0 = night 3 code). Pasted, 50 cases: top 1 40, top 3 44, top 5 47/50, MRR 0.851, key terms 92/117 (the 47 older cases: 39/43/46, 0.882, 85/107). Typed, 24 cases: top 1 21, top 3 24/24, MRR 0.931.
 
 ## Backlog (highest value first)
-1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. For calc pastes, try matching the numbers' roles (deductible + coinsurance + MOOP all present) or a stronger coverage exponent.
-2. `fp511-loyalty` sits 2nd by a hair (a reader on fitness standards leads). For a pasted question, a practice question on the same situation is usually the most useful first result; measure a small lift for `mcq` in concept pastes (first try: 1.2-1.3 raised MRR to 0.915-0.921 without moving top 1).
-3. Story words that the teaching material happens to use once ("kitchen", "surgeon", "hand", "school") still take key-term slots. Idea: weight by the share of a term's uses that are in teaching docs, more steeply.
-4. Stemming: "-ly" (annually/annual, monthly/month) and "-ion/-ions" (calculation/calculate) do not meet. Measure before changing; a stem change touches every search.
-5. The yardstick only covers pasted questions. Add typed short searches (2-3 words, a typo, shorthand) as a second case type with their own floors.
-6. Snippets: check that the sentence shown for a result is the one that contains the matched concept words.
-7. Call risk (`fp513-call-risk`) now 3rd. Shorthand "redeem / redeemed early / retire the bond" ↔ call (with "call" in place of "redeem" it ranked 2nd before the filler fix).
-9. Left out of FILLER on purpose (CFP meanings): act (Securities Act), five (five-year rule), kind (in-kind), certain (period certain), fallen (fallen angel). A context rule could drop them only when not next to their partner word.
-8. Grow the yardstick by up to 3 original cases a night (32 now), spread across FP511/FP512/FP513 and across calc and concept questions. 29 cases is small; a change that only helps these 29 is not an improvement.
+1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best).
+1a. Story-heavy pastes. Dec 23: solved for questions that NAME a measure the material names ("what is the conversion value"): `fp513-conversion-value` 7th → 3rd, `fp511-debt-ratio` 50th → 14th, 20 fresh questions 7 → 14 in first place. Side facts still fill 7-8 of the ten slots. Next step: when a measure is found, count the other terms for less (or keep fewer of them); measure on `fp511-debt-ratio` and `fp511-future-value` (12th, was 91st) plus fresh questions. Earlier lead, not kept: co-occurrence re-weighting (Dec 18: better on the yardstick, 1 better and 4 worse on fresh questions).
+1b. The biggest gap left (new Dec 23): questions that ask FOR a name ("what is this called?", "which measure ...", "which rule ..."). Fresh examples: which return measure removes cash flows 25th, stagflation 53rd, `fp512-insurable-interest` 24th. The answer word is not in the paste, so the clue is the description. Using the noun after "which" is NOT the lever (Dec 23: `fp513-twr` 1st → 3rd, `fp511-annuity-due` 1st → 4th). Try matching the asking sentence alone against card backs (definitions).
+2. Story words still take key-term slots: kitchen, surgeon, hand, school, whether, next, rank, fail, implement, eight, time. Dec 18: most story words sit in 1-6 documents and concept words in 8+, but a steeper low-use penalty (floor 0.55 → 0.15) was also a wash on fresh questions; the question sentence is NOT the lever (boosting its words 1.3-3x in the pick or in ranking lowered top 1/top 3). A steeper teaching-share weight is NOT the lever (Dec 17: 0.2/0.8 and 0/1 push major-medical 5th → 9th; 0.4/0.6 and share² change nothing). Title use is NOT the lever (Dec 20): a lift for terms any title uses (x1.15-2, min 1-3 titles) dropped 2 cases out of the top 5; a lift for word pairs that sit together in a title (x1.3-3, with or without letting too-common words through) lost a top-5 or top-1 case at every setting. More terms is NOT the lever either (Dec 20): 12 or 14 terms, or 2-10 extra terms at 0.3-0.7 weight, lift fresh questions (top 3 7 → 9-10 of 12) but drop 1-2 yardstick cases out of the top 5; ranking by the pick weight instead of plain rarity loses 1-2 first places. Next idea: split the pick by sentence role (amounts' own sentence vs the rest) only for calc pastes.
+3. Done Dec 23 (typed "5 year rule" 2nd → 1st; 8 other typed searches with a digit kept their rank).
+4. Stemming: "-ibility/-ability → -ible/-able" moved no yardstick rank but widened "portability" 3 → 8 results (finds "portable"); needs typed cases that depend on it before it can be kept. "-ity" lost a key-term check; "-tion" no effect; "-ly" (Dec 16) hurt. Leave those three alone.
+5. `fp511-loyalty` 2nd and `fp511-reg-z` 2nd: a reader on a neighbouring rule leads. An `mcq` lift in concept pastes is NOT the lever (Dec 17: 1.1-1.4 moved nothing; reader weight 1.0/1.05 moved nothing).
+6. Call risk (`fp513-call-risk`) 3rd. An alias redeem → call is NOT the lever (Dec 17: 3rd → 9th, "call" also means options). Try a two-word rule: "redeem" next to "issuer/bond".
+7. Done Dec 20 (`t-fp511-anchoring` 2nd → 1st). Open from the same family: `t-fp512-term-insurance` 2nd (a long-term care reader leads "term insurance") and `t-fp512-replacement-cost` 2nd (a wash-sale formula titled "replacement shares" leads).
+8. Snippets: check that the sentence shown for a result is the one that contains the matched concept words (no yardstick yet).
+9. Left out of FILLER on purpose (CFP meanings): act, five, kind, certain, fallen, paid (Dec 17: "paid" as filler dropped current-yield 2nd → 8th), start, put, series. The KEEPNEXT rule added Dec 17 (filler kept in front of its partner word) could later carry these the other way round.
+10. Grow the yardstick by up to 3 original pasted cases a night (50 now) and typed cases as gaps are found (24 now), spread across FP511/FP512/FP513.
+11. Everyday-word phrases ("conversion value", "future value", "replacement cost") now count when the question asks for them (Dec 23). They still lose every word when they appear only in the story. pv / fv / di / vl as shorthand are NOT the lever (Dec 19). Try: keep a too-common word when the index has the same word pair in a card or formula title.
+12. Done Dec 23: checked in a real browser at 390 and 960. The saved list repeated the phrase ("holding period return, holding, period, return"); it now lists what was typed. Highlights read well.
+13. `t-fp513-hpr` 3rd: two practice questions titled the same lead the definition card. The rarity-scaled title boost did not move it (Dec 20).
+14. Calc pastes whose question names the measure without "what is the" ("what yield", "what return") now count as calc. Still concept: "how many years", "what number of". Add only with fresh cases that need them.
+15. Client names outside the `FIRST` list still take a slot when a case study uses them (Yusuf, Lena). Try a rule instead of a longer list: a word capitalized mid-sentence in the paste and never lower-case in the material is a name.
 
 ## Waiting on Jack (optional)
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 23 2026 — EXTRA ROUND (manual, not counted as a night): the measure a question asks for (kept)
+- Run 5:21-5:35 PM ET (Jack approved one extra round for Dec 23). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `dbc71c3`, merge: already up to date. Draft PR #23 into `lab/search` left untouched. HQ notes read first: 2026-12-21 ANSWERED; 2026-12-18 (try the requested operation in the final question) ANSWERED by this entry. Tests before: 98/98; pasted 47: 39/42/45, MRR 0.877, key terms 83/107; typed 24: 20/24, 0.910.
+- FINISHED. A. In a paste, the phrase after "what is the ...", "calculate the ...", "what ... does it", or in "what does ... mean" is read as the measure, if one title, card front or practice question's own ask names it (one shorthand such as HPR is enough, one plain word is not, and a phrase that over 2% of the material names is ignored). Its words always get a key-term slot, and results about that measure are lifted up to 3x. Dropping its chip switches the lift off. Dec 18 boosted every word of the question sentence and lost cases; this uses only the named measure.
+- Method: 20 fresh story-heavy questions with written targets scored before any change, 20 more unseen written after it and scored once, no retuning on them. Not committed, except the three added to the yardstick.
+  - Slot alone: yardstick 39/42/45, 0.878; fresh top 1 7 → 10, top 5 15 → 17. Lift alone: 39/43/46, 0.884; fresh 11 and 17. Both: 39/43/46, 0.882, key terms 83 → 85; fresh 14 and 17, MRR 0.539 → 0.792, 7 better, none worse. Kept together. Strength 2-4 and damping 0.05-0.2 sit on one plateau.
+  - Unseen 20: top 1 14 → 15, top 3 15 → 17, top 5 16 → 17, MRR 0.755 → 0.810. 3 better, 2 worse (both 1st → 2nd: "estimated value of the building" now shares first place with a P/E question; "income tax treatment" is read as "income tax", too general).
+  - Rejected: reading any ask, including "which measure ..." and "what is this called?": fresh top 1 up to 15 of 20, but `fp513-twr` 1st → 3rd, `fp511-annuity-due` 1st → 4th, `fp512-acv-roof` 4th → 12th.
+- B. Typed: a bare 2-10 before a word is an optional number word. `t-fp511-five-year` 2nd → 1st; 8 other typed searches with a digit unchanged. Kept (backlog 3). C. Saved list for a typed phrase shows it once (backlog 12, `cfp-search.js`). Kept.
+- The question in draft PR #23: worked conversion-value question 10th → 2nd, inside its top-5 target, so its `todo` can become a normal test. Inside the readers (same engine, small index): FP513 top 3 28 → 31 of 41, FP511 and FP512 unchanged.
+- Yardstick: +3 original pasted (`fp513-weighted-beta` calc 4th → 1st, `fp512-insurable-interest` concept 24th, `fp511-future-value` calc 91st → 12th). Same 50 cases, old → new code: 39/42/46 → 40/44/47, MRR 0.830 → 0.851, key terms 90 → 92 of 117. Typed 24: top 1 20 → 21, MRR 0.910 → 0.931. No case dropped. FLOOR and TFLOOR set to these values (the pasted MRR floor follows the larger set; the 47 older cases rose to 0.882).
+- Tests after: 102/102 (exit 0; 4 new: 3 engine tests that fail on night 8 code, 1 saved-list test); duo-browser 58 ok, exit 0; own check in Chromium at 390 and 960: paste, drop a chip, typed searches, saved list, no page errors, no sideways scroll. Index build and search time unchanged. INCOMPLETE: snippets unmeasured (backlog 8); physical phone not checked.
+- LEFT for tonight's normal run: backlog 1a's next step or 1b. Nothing here needs redoing. Nights in a row without a kept code change: 0. Waiting on Jack: "ship the search lab" for nights 5, 7, 8 and this round.
+### Dec 20 2026 — night 8: typed title boost follows the word's rarity + wider "asks for a number" detector (kept)
+- Run 8:40-8:49 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `e10c455`, merge: already up to date. Open: draft PR #23 into `lab/search` (unchanged since Dec 18; left untouched). No `add_repo` tool again; the attached clone was used. Tests before: 96/96; pasted 44: 38/41/43, MRR 0.907, key terms 76/98; typed 21: 19/21, 0.944.
+- Method: 26 fresh questions with written targets (12 story-heavy pasted, 14 typed) scored before any change (pasted 5/7/9 of 12; typed top 1 11, top 3 14 of 14), then 22 more unseen (8 pasted, 14 typed) written after. Not committed, except the six added to the yardstick.
+- Each measured alone on the same cases:
+  - A. Typed: the title boost (2.2) is multiplied by the word's rarity relative to the rarest typed word. `t-fp511-anchoring` 2nd → 1st; no other typed rank moved on the yardstick, the 14 fresh or the 14 unseen (one unseen first result changed to an equally right item). Power 0.5 / 1 / 2 score the same; 1 kept. Kept.
+  - B. A paste with two amounts that asks "what return / rate / yield / price / value / ratio / range / payment / premium / gain / basis" counts as a calculation. Yardstick ranks unchanged (capm and tey switch to calc, still 1st); fresh CAPM question 7th → 4th; on unseen calc questions a formula now leads instead of a reader in 3 of 8 (ranks by target unchanged). Kept.
+  - C. Lift for key terms a title uses: 2 yardstick cases fall out of the top 5 at x1.15. Rejected.
+  - D. Lift for key-term pairs that sit together in a title: loses a top-5 or top-1 case at every setting; fresh unchanged. Rejected.
+  - E. 12-14 key terms, or extra terms at reduced weight: fresh better, yardstick loses 1-2 top-5 cases. Rejected.
+  - F. Ranking by the pick weight (idf x established) instead of plain rarity: top 1 38 → 36-37. Rejected (same answer as v2.119.1).
+- A + B together, 44 + 21 older cases: pasted identical (38/41/43, 0.907, 76/98); typed top 1 19 → 20, MRR 0.944 → 0.968. Unseen 22: no case worse.
+- Yardstick: +3 original pasted (`fp511-debt-ratio` calc 50th, `fp512-ltc-trigger` concept 1st, `fp513-protective-put` concept 4th) and +3 typed (`t-fp512-replacement-cost` 2nd, `t-fp512-term-insurance` 2nd, `t-fp511-five-year` 2nd). 47 pasted, old = new code: 39/42/45, MRR 0.877, key terms 83/107 (drops come only from the new cases). Typed 24, old → new: top 1 19 → 20, top 3 24 → 24, MRR 0.889 → 0.910. FLOOR and TFLOOR set to these values.
+- Tests after: 98/98 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0; 2 new unit tests, the ranking one fails on night 7 code). Browser check not run (only cfp-search-core.js changed). INCOMPLETE: backlog 12 real-browser look still open; snippets unmeasured; story-heavy calc pastes (backlog 1a) not improved tonight.
+- Nights in a row without a kept code change: 0. Next owner: the lab (backlog 3, then 1a with the sentence-role idea). Waiting on Jack: "ship the search lab" for nights 5, 7 and 8.
+### Dec 19 2026 — night 7: shorthand the material defines + optional phrase words for typed searches (kept)
+- Run 8:40-8:48 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `57d7658`, merge: already up to date. Open: draft PR #23 into `lab/search` (unchanged since Dec 18; left untouched). No `add_repo` tool again; the attached clone was used. Tests before: 94/94; pasted 41: 35/38/39, MRR 0.897, key terms 71/89; typed 18: 17/18, 0.972.
+- Goal: phrases made of everyday words. In a paste, "holding period return" or "actual cash value" lost every word to the too-common filter, so the story words filled the ten slots. Typed, "actual cash value" missed items that only say "ACV".
+- Method fixed first, as night 6 asked: 28 fresh questions with written targets (12 pasted, 16 typed) scored before any change, then 20 more unseen (8 pasted, 12 typed) written after it. Not committed, except the six added to the yardstick.
+- Each measured alone on the same cases:
+  - A. 39 shorthand pairs the material itself defines in brackets and uses both ways (ACV, PAP, BOP, EIA, EIUL, BOE, NAR, NFIP, CPP, PLUP, UM, UIM, LTD, STD, ADL, HLV, GLWB, GMIB, GMAB, GMWB, RILA, GDP, FMV, FCRA, ECOA, FCBA, APR, AOTC, EAR, HPR, OID, NOI, IPS, TAA, ROE, EPS, DCA, DRIP): 41 cases 35/38/39 → 36/38/40, MRR 0.897 → 0.913 (acv-roof 12th → 4th, reg-z 2nd → 1st), nothing worse. Fresh pasted: top 1 5 → 6, top 3 7 → 11, top 5 9 → 12 of 12. Fresh typed: top 3 14 → 15 of 16, but top 1 12 → 11 (a typed phrase became one token and lost the "spelled out in the title" signal).
+  - B. pv, fv, di, vl, sec, fha as shorthand: own-occ and annuity-due 1st → 2nd. Rejected, not in the code.
+  - C. A typed phrase that is shorthand keeps its words as optional terms (rank only, never filter; same idea as the optional number words). Alone: no rank moves anywhere. With A: fresh typed top 1 12 → 13, top 3 14 → 16 of 16, MRR 0.818 → 0.885. Kept as a pair with A.
+- A + C on the 20 unseen questions: pasted top 1 5 → 7, top 5 6 → 7 of 8, MRR 0.713 → 0.891; typed top 1 9 → 10, top 3 11 → 12 of 12; no case worse. One fresh paste moved 1st → 2nd (APR vs EAR: the reader section on the same topic now leads the practice question).
+- Yardstick: +3 original pasted cases (`fp513-hpr` calc 7th → 1st, `fp513-ips-minimum` 6th → 2nd, `fp511-gdp-recession` 7th → 1st) and +3 typed (`t-fp512-acv` 4th → 1st, `t-fp513-noi` none → 1st, `t-fp513-hpr` 3rd → 3rd). Same 44 pasted cases, old → new code: top 1 35 → 38, top 3 38 → 41, top 5 39 → 43/44, MRR 0.846 → 0.907, key terms 74 → 76 of 98. Typed 21: top 1 17 → 19, top 3 19 → 21, MRR 0.861 → 0.944. The older 41 + 18 cases hold or improve (typed 18 unchanged). FLOOR and TFLOOR set to the new values (typed MRR follows the larger set).
+- Tests after: 96/96 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0; 2 new unit tests). Browser check not run (only cfp-search-core.js changed). INCOMPLETE: no real-browser look at highlights / the saved term list for typed shorthand phrases (backlog 12); snippets unmeasured.
+- Nights in a row without a kept code change: 0. Next owner: the lab (backlog 11, then 1a). Waiting on Jack: "ship the search lab" for nights 5 and 7.
+### Dec 18 2026 — night 6: story-heavy questions measured; three key-term ideas tried, none kept (no code change)
+- Run 8:40-8:47 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `03c65db`, merge: already up to date. Open: draft PR #23 into `lab/search` (a todo test for a convertible-bond conversion-value miss, opened today); the lab does not merge PRs and left it untouched. Tests before: 94/94; pasted 38: 34/37/38, MRR 0.935, key terms 66/76; typed 18: 17/18, 0.972.
+- Goal: the PR #23 kind of miss. A calculation question padded with side facts ranks its worked question 7th-10th because 6-8 of the ten key terms are side facts.
+- Each measured alone on the same cases, then on 12 fresh questions (not all committed):
+  - Co-occurrence re-weighting of the key-term pick (pool 20, mix 0.5; stable for mix 0.4-0.6, pool 20-26, two overlap measures): 38 cases top 1 34 → 35 (reg-z 2nd → 1st), key terms 66 → 68, nothing worse; 41 cases 35/38/39 → 36/38/40, MRR 0.897 → 0.911, key terms 71 → 77. Fresh questions outside the yardstick: 1 better, 4 worse. Not kept (helps the listed cases, not new wording).
+  - Steeper penalty for words few teaching items use (floor 0.55 → 0.15): 38 cases unchanged ranks, key terms +1; 41 cases top 5 39 → 40, key terms 71 → 78; fresh questions again mixed (3 better, 4 worse). Not kept.
+  - Question-sentence words weighted 1.3-3x (in the pick, or in ranking only): top 1/top 3 fell (annuity-due 1st → 2nd-15th, major-medical 5th → 10th). Rejected.
+  - Both together: own-occ 1st → 2nd. Rejected.
+- Yardstick: +3 original story-heavy cases: `fp513-conversion-value` (calc, 7th), `fp512-acv-roof` (concept, 12th), `fp511-referral-fee` (concept, 1st). 41 cases, same code: top1 35, top3 38, top5 39/41, MRR 0.897, key terms 71/89. The 38 older cases score exactly as before; drops come only from the new cases. FLOOR re-based (counts +1/+1/+1, key terms +5; MRR follows the new set). Typed unchanged.
+- Tests after: 94/94 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0). Browser check not run (no change to cfp-search.js / reader-search.js). INCOMPLETE: fresh-question check was read by eye, without written targets; snippets unmeasured.
+- Setup note: this run had no `add_repo` tool; the repo was already attached and cloned, so the run went ahead.
+- Nights in a row without a kept code change: 1. Next owner: the lab (backlog 1a). PR #23: its owner decides; the same miss is now tracked by `fp513-conversion-value`. Waiting on Jack: "ship the search lab" for night 5.
+### Dec 17 2026 — night 5: typed searches measured for the first time; five connected fixes (kept)
+- Run 8:40-8:50 PM ET (scheduled). Reviewed main `45ed791` (v2.122.0; last verified `7e8c329`): no search file changed on main, merge clean, no open PRs, no other run in flight. Lab base `17f2bc1`. Tests before: 91/91; pasted 35: top1 30, top3 34, top5 35, MRR 0.915, key terms 59/65.
+- Found by typing 40 short searches: "seven pay test" returned no full match (material writes "7-pay"), "reg z" lost the "z" and led with an annuity reader, "out of pocket max" found 1 result, "own occupation" lost "own" (stop word); pasted "current yield" lost "current" (filler).
+- Each measured alone on the 35 pasted + 18 typed cases (typed before: top1 14*, top3 17*; *one case pattern was wrong, corrected before: 15/18):
+  - filler + rather, compare/compares/compared/comparing: annuity-due 2nd → 1st, key terms +1. Kept.
+  - "current" kept in front of yield/ratio/asset/liability: key terms +1; with the filler change current-yield 2nd → 1st. Kept.
+  - digit-word → number word ("7-pay" = "seven pay", "5-year" = "five year"): typed seven-pay 3rd → 1st. Alone it made "10-year treasury" partial and "3-year lookback" 6 → 1 results, so number words are now optional in typed searches (they sharpen the order, never filter). Kept as a pair.
+  - shorthand: own/any occupation, Reg Z = Regulation Z, Truth in Lending = TILA, "out of pocket max" = MOOP: typed reg-z 3rd → 1st, "out of pocket max" 1 → 9 results. Kept. (A plain max → maximum alias was not used: a client named Max would become the key term "maximum".)
+  - Rejected, no code kept: mcq lift 1.1-1.4 and reader weight 1.0/1.05 in concept pastes (no rank moved); "paid", "start", "put", "series" as filler (worse or nothing); steeper teaching-share (major-medical 5th → 9th); redeem → call alias (call-risk 3rd → 9th); stems -ity, -tion, -ibility (no gain).
+- Combination on unseen wording (8 pasted + 8 typed, written after the changes, not all committed): top1 12 → 14, top 5 13 → 15 of 16, MRR 0.800 → 0.911; nothing got worse. Still failing: typed "7 pay" (backlog 3).
+- Yardstick: +3 original pasted cases (`fp511-reg-z` 8th → 2nd, `fp511-current-ratio` 1st, `fp513-yield-order` 1st) and a new typed case type (18 cases, own floors `TFLOOR`). Same 38 pasted cases, old → new code: top1 32 → 34, top3 36 → 37, top5 37 → 38/38, MRR 0.899 → 0.935, key terms 64 → 66 of 76. Typed: top1 15 → 17, top3 18 → 18, MRR 0.898 → 0.972. FLOOR and TFLOOR set to the new values.
+- Tests after: 94/94 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`, exit 0; 3 new unit tests). Browser check not run (only cfp-search-core.js changed). INCOMPLETE: no real-browser check of chips/highlight for "7-pay" (highlight marks "pay", not the digit); snippets unmeasured.
+- Rule aligned: "one change a night" → several, each measured separately (rules above). CLAUDE.md still says one change a night; it is outside the lab's files, fix on the next ship.
+- Next owner: the lab (backlog 2 or 3). Waiting on Jack: say "ship the search lab" to put night 5 in the real app.
+### Dec 16 2026 — night 4: yardstick 32 → 35 cases (no code change)
+- Merged main (v2.121.2): clean, lab = main (night 1–3 tuning shipped as v2.120.1). Tests 91/91. Before: top1 29, top3 31, top5 32/32, MRR 0.939, key terms 46/50.
+- Tried and reverted: coverage exponent sweep (1.5–4; 2 stays best); "-ly" stemming (no gain / housing-ratio fell to 2nd).
+- Added 3 original cases: `fp513-current-yield` (calc, rank 2), `fp512-elimination-period` (concept, rank 1), `fp511-annuity-due` (concept/TVM, rank 2).
+- After (35 cases): top1 30, top3 34, top5 35/35, MRR 0.915, key terms 59/65. Old 32 score exactly as before; drops are only the new cases. FLOOR re-based (counts +1/+3/+3, key terms +13; MRR follows the new case set).
+- Browser check not run (no change to cfp-search.js / reader-search.js).
 ### Dec 13 2026 — night 3: more question filler (kept)
 - Merged main: already up to date. Before: top1 29, top3 30, top5 31/32, MRR 0.932, key terms 41/50.
 - Change: `FILLER` gains happen/happens/happened, since, bought, extra, let (paste mode only; typed searches unchanged). Skipped act, five, kind, certain, fallen (CFP meanings, backlog 9).
