@@ -472,6 +472,12 @@
         (n) => n !== wrap && !n.inert && !n.matches('script,link,style'),
       );
       dimmed.forEach((n) => (n.inert = true));
+      // The Studio frame takes the keyboard back after the tap that opened this sheet, so Escape
+      // went nowhere. Give Close the focus again once that tap is over.
+      setTimeout(() => {
+        if (wrap.classList.contains('lessonMode') && !wrap.contains(document.activeElement))
+          wrap.querySelector('.cheatTools button:last-child')?.focus({ preventScroll: true });
+      }, 0);
     };
     window.closeCheatSheet = function () {
       const wrap = $('#cheatWrap');
