@@ -179,7 +179,7 @@ function homeHero(d) {
   const f = d.focus,
     o = d.los?.[f?.id],
     minutes = d.week?.sessionMinutes;
-  let title, trail, detail, label, start;
+  let title, trail, detail, label, start, extra = '';
   if (['clients', 'check', 'quiz', 'lesson'].includes(resume)) {
     title =
       resume === 'clients'
@@ -216,6 +216,15 @@ function homeHero(d) {
               : 'Next up · ' + esc(topics[f.id]);
     label = 'Start coach' + ([3, 10, 25].includes(minutes) ? ' · ' + minutes + ' min' : '');
     start = `native('coach',${[3, 10, 25].includes(minutes) ? minutes : 10})`;
+    // Lab: the forecast's weakest measured module, in the first screen. Same module as the headline: a note in the
+    // eyebrow. A different one: a second button that starts the coach there.
+    const w = d.lab?.weak;
+    if (w && w.mod === f.mod) trail += ' · Weakest · ' + homeNum(w.pct) + '%';
+    else if (w)
+      extra = B(
+        'Weakest: M' + homeNum(w.mod) + ' · ' + homeNum(w.pct) + '%' +
+          (w.delta ? ' ' + (w.delta > 0 ? '▲ +' : '▼ −') + Math.abs(w.delta) : '') + ' · Start there',
+        "native('labweak')", 'hpWeak', 'arrow', 'title="' + esc(w.name) + '"');
   } else {
     title = 'Why did my bond fall?';
     trail = 'Module 4 · LO 4.1.1';
@@ -223,7 +232,7 @@ function homeHero(d) {
     label = 'Start lesson · 10 min';
     start = 'begin(10)';
   }
-  return `<section class="hero hpHero">${art}<div class="ey row"><i class="dot peach"></i>${trail}</div><h2 class="serif">${title}</h2><p>${detail}</p>${B(label, start, 'btn', 'arrow')}</section>`;
+  return `<section class="hero hpHero">${art}<div class="ey row"><i class="dot peach"></i>${trail}</div><h2 class="serif">${title}</h2><p>${detail}</p>${B(label, start, 'btn', 'arrow')}${extra}</section>`;
 }
 function homeCourse(d) {
   if (!d.ready) return link('Open study tools', "native('dash')", 'stack');

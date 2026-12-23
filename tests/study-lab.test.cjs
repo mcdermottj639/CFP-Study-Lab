@@ -231,3 +231,26 @@ test('trend chip needs new answers in the last 7 days: old answers alone show no
   assert.equal(a.$('#labForecast .lab-mod[data-mod="4"] .lab-d'), null); assert.doesNotMatch(a.$('#labForecast .lab-top').textContent, /in 7 days/);
   assert.equal(a.eval('StudyMetrics.snapshot().lab.weak.delta'), null);
 });
+
+test('Studio headline: weakest module is on the first screen (second button, or a note when it is the headline module)', () => {
+  const vm = require('node:vm'), src = fs.readFileSync(path.join(__dirname, '..', 'study-home.js'), 'utf8');
+  const from = src.indexOf('function homeHero('), to = src.indexOf('\nfunction ', from + 10);
+  assert.ok(from > 0 && to > from);
+  const ctx = vm.createContext({ resume: '', id: '', trial: 0, art: '', studyPrompts: { '1.3.1': 'P1', '6.1.2': 'P6' }, topics: { '1.3.1': 'T1', '6.1.2': 'T6' },
+    homeNum: (n) => String(n), homeFraction: (a, b) => a + '/' + b, esc: (s) => String(s).replaceAll('"', '&quot;'), go: (k) => k,
+    B: (t, a, c = 'btn', i = '', attrs = '') => `<button class="${c}" onclick="${a}" ${attrs}>${t}</button>` });
+  vm.runInContext(src.slice(from, to), ctx);
+  const d = (mod, lab, extra) => Object.assign({ ready: true, focus: { id: mod === 6 ? '6.1.2' : '1.3.1', mod }, los: {}, week: { sessionMinutes: 10 }, lab }, extra);
+  const weak = { mod: 6, pct: 43, name: 'Risk "x"', delta: -5 };
+  const other = ctx.homeHero(d(1, { weak }));
+  assert.match(other, /class="hpWeak" onclick="native\('labweak'\)"/);
+  assert.match(other, /Weakest: M6 · 43% ▼ −5 · Start there/);
+  assert.ok(!other.includes('Risk "x"'), 'module name is escaped in the title');
+  const same = ctx.homeHero(d(6, { weak }));
+  assert.ok(!same.includes('hpWeak'));
+  assert.match(same, /Module 6 · Topic 6\.1\.2 · Weakest · 43%/);
+  const none = ctx.homeHero(d(1, undefined)), thin = ctx.homeHero(d(1, { weak: null }));
+  assert.ok(!none.includes('Weakest') && !thin.includes('Weakest'), 'no lab data: headline unchanged');
+  const active = ctx.homeHero(d(1, { weak }, { active: { course: 'FP513' } }));
+  assert.ok(!active.includes('Weakest'), 'a saved session keeps its Resume headline');
+});
