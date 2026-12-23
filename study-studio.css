@@ -2112,3 +2112,28 @@ html.pf-side-status[data-pose='book'] #right .moduleTools { gap:8px }
   width: 16px;
   height: 16px;
 }
+
+/* Lab: version and test-copy label beside the date on Today (study-home.js today) */
+.lead .ey:has(.hpVer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.hpVer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--sub);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.hpVer b {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--warm);
+  color: var(--brown);
+  font-weight: 700;
+}

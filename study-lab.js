@@ -6,6 +6,8 @@
  *    as before; FSRS memory lives in its own localStorage key, so switching back loses nothing.
  * 3. Comparison only: what FSRS would ask for on quiz questions vs the coach's 1/3/7/14/30-day ladder (Settings line).
  * 4. Studio's Today shows the weakest measured module (snapshot gets a `lab` block; 'labweak' action starts there).
+ * 5. Studio's Today says which version this is, and says "Test copy" anywhere but the live address.
+ * 6. No early repeats (Settings switch, off by default): the coach leaves a question answered right until its review is due.
  * Never writes S, never grades, never changes content. Everything here is read-only toward saved
  * progress except two lab keys: 'cfp:lab:v1' (settings) and 'cfp:lab:fsrs:v1' (FSRS card memory). */
 (function () {
@@ -14,8 +16,8 @@
   var F = window.FSRSCORE, FC = window.FP513FORECAST, TARGETS = [0.8, 0.85, 0.9, 0.95];
   function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  function cfg() { var c = read(KEY, {}), t = +c.target; return { fsrs: !!c.fsrs && !!F, weak: !!c.weak && !!FC, target: TARGETS.indexOf(t) >= 0 ? t : 0.9 }; }
-  function setCfg(p) { var c = cfg(), o = { fsrs: c.fsrs, weak: c.weak, target: c.target }; Object.keys(p).forEach(function (k) { o[k] = p[k]; }); write(KEY, o); }
+  function cfg() { var c = read(KEY, {}), t = +c.target; return { fsrs: !!c.fsrs && !!F, weak: !!c.weak && !!FC, fresh: !!c.fresh, target: TARGETS.indexOf(t) >= 0 ? t : 0.9 }; }
+  function setCfg(p) { var c = cfg(), o = { fsrs: c.fsrs, weak: c.weak, fresh: c.fresh, target: c.target }; Object.keys(p).forEach(function (k) { o[k] = p[k]; }); write(KEY, o); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function saved() { try { return S; } catch (e) { return null; } }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -209,6 +211,42 @@
     };
   }
 
+  /* ---------- No early repeats (opt-in) ---------- */
+  // The coach fills a session with the focus objective's questions even when they were answered correctly days ago and
+  // their review is not due yet. With this switch on, such a question goes behind everything that is due, new or last
+  // answered wrong. Only the order changes: nothing is removed, so a session is never short. Reads S, writes nothing.
+  function waiting() {
+    var s = saved(), rv = (s && s.coach && s.coach.reviews) || {}, t = today(), last = {};
+    ((s && s.attempts) || []).forEach(function (a) { if (a && a.src !== 'card' && a.questionKey && (!last[a.questionKey] || a.ts >= last[a.questionKey].ts)) last[a.questionKey] = a; });
+    return function (q) { var k = q.g || q.q, r = rv[k]; return !!(last[k] && last[k].correct && r && r.due && r.due > t); };
+  }
+  function early(list) { var w = waiting(), now = [], later = []; list.forEach(function (q) { (w(q) ? later : now).push(q); }); return now.concat(later); }
+  var CORE = window.CFPCoachCore, FP = window.FP513COURSE;
+  // How often it has happened: replay the saved answers through the coach's own schedule() and count the coach answers of
+  // the last `days` days that repeated a question before its review was due, after a right answer. Reads only.
+  function earlyRepeats(days) {
+    var s = saved(), out = { n: 0, early: 0 }, rv = {}; if (!s || !CORE || !CORE.schedule) return out;
+    var from = CORE.addDay(CORE.day(), -(days || 30));
+    (s.attempts || []).filter(function (a) { return a && a.src !== 'card' && a.questionKey && a.ts; }).sort(function (x, y) { return x.ts - y.ts; }).forEach(function (a) {
+      var k = a.questionKey, r = rv[k], d = CORE.day(a.ts);
+      if (a.src === 'coach' && d > from) { out.n++; if (r && r.ok && r.due > d) out.early++; }
+      rv[k] = CORE.schedule(r, { g: k, m: a.mod }, !!a.correct, a.ts); rv[k].ok = !!a.correct;
+    });
+    return out;
+  }
+  if (CORE && typeof CORE.rankQuestions === 'function') {
+    var rank0 = CORE.rankQuestions;
+    CORE.rankQuestions = function () { var out = rank0.apply(this, arguments); try { if (cfg().fresh) out = early(out); } catch (e) {} return out; };
+  }
+  if (FP && typeof FP.prioritize === 'function') {
+    var prio0 = FP.prioritize;
+    FP.prioritize = function (ranked, focus) {
+      var out = prio0.apply(this, arguments);
+      try { var pick = read(SEL_KEY, null); if (cfg().fresh && !(focus && focus.lo && pick && pick.lo === focus.lo)) out = early(out); } catch (e) {}
+      return out;
+    };
+  }
+
   /* ---------- Studio (the first screen since v2.121) ---------- */
   // The Studio page reads StudyMetrics.snapshot(). Add the forecast's weakest measured module as numbers and ids only
   // (no question text or keys), and a 'labweak' action that starts the coach there. With the "start on my weakest
@@ -220,7 +258,18 @@
     return { weak: { mod: w, name: modName(w), pct: Math.round(wr.p * 100), n: wr.q, idle: wr.idle, lo: l ? l.id.replace(/^LO /, '') : null, delta: t && t.delta != null && t.added > 0 ? Math.round(t.delta * 100) : null },
       measured: r.filter(function (x) { return x.ok; }).length, total: r.length, on: cfg().weak };
   }
+  // Which build is this? The version is read from the app's own marker (the "CFP Study Home · vX.Y.Z" line that
+  // build_index.mjs writes into Backup & tools), never typed again here. GitHub Pages serves main only, so any other
+  // address is a test copy with its own separate progress. Studio's Today prints it beside the date.
+  function appInfo() {
+    var box = document.getElementById('cfpTkModal'), m = /\bv\d+(?:\.\d+)+\b/.exec(box ? box.textContent : '');
+    return { version: m ? m[0] : '', test: !/(^|\.)github\.io$/i.test(location.hostname) };
+  }
   var SM = window.StudyMetrics;
+  if (SM && typeof SM.snapshot === 'function') {
+    var snapApp = SM.snapshot;
+    SM.snapshot = function () { var m = snapApp.apply(this, arguments); try { if (m) m.app = appInfo(); } catch (e) {} return m; };
+  }
   if (SM && typeof SM.snapshot === 'function' && FC) {
     var snap0 = SM.snapshot, act0 = SM.action;
     SM.snapshot = function () {
@@ -256,6 +305,10 @@
     return '<div class="small muted" id="labQStat">Quiz questions, comparison only: ' + x.replayed + ' tracked · due today <b>' + x.fsrsDue + '</b> by FSRS (coach ladder ' + x.ladderDue + ') · steady load <b>' +
       x.fsrsPerDay.toFixed(1) + '</b>/day (ladder ' + x.ladderPerDay.toFixed(1) + ') · estimated recall today ' + Math.round(x.recall * 100) + '% · your question reviews still follow the coach ladder</div>';
   }
+  function earlyLine() {
+    var x = earlyRepeats(30); if (!x.n) return '';
+    return '<div class="small muted" id="labEarly">Last 30 days: <b>' + x.early + '</b> of ' + x.n + ' coach answers were early repeats (' + Math.round(100 * x.early / x.n) + '%)</div>';
+  }
   function renderSettings() {
     var host = document.querySelector('#mobile .card'); if (!host) return;
     var box = document.getElementById('labSettings');
@@ -265,6 +318,7 @@
         var id = e.target.id;
         if (id === 'labFsrs') setCfg({ fsrs: !!e.target.checked });
         else if (id === 'labWeak') setCfg({ weak: !!e.target.checked });
+        else if (id === 'labFresh') setCfg({ fresh: !!e.target.checked });
         else if (id === 'labTarget') setCfg({ target: +e.target.value });
         else return;
         syncFilter(); renderSettings();
@@ -273,6 +327,7 @@
     var c = cfg();
     box.innerHTML = '<div class="small" style="margin-top:14px"><b>Study lab</b> <span class="muted">· trial features, off by default</span></div>' +
       (FC ? '<label class="lab-opt"><input type="checkbox" id="labWeak"' + (c.weak ? ' checked' : '') + '><span>Start FP513 sessions on my weakest measured module<span class="small muted"> · a module or objective you pick by hand still wins</span></span></label>' : '') +
+      (CORE && FP ? '<label class="lab-opt"><input type="checkbox" id="labFresh"' + (c.fresh ? ' checked' : '') + '><span>No early repeats in coach sessions<span class="small muted"> · a question you got right waits for its review date, so new ones come sooner</span></span></label>' + earlyLine() : '') +
       (F ? '<label class="lab-opt"><input type="checkbox" id="labFsrs"' + (c.fsrs ? ' checked' : '') + '><span>FSRS review dates for flashcards<span class="small muted"> · adds a “Due for review” card filter; your current scheduler keeps running, so turning this off loses nothing</span></span></label>' +
         '<label class="lab-opt"><span>Recall target</span><select id="labTarget"' + (c.fsrs ? '' : ' disabled') + '>' + TARGETS.map(function (t) { return '<option value="' + t + '"' + (t === c.target ? ' selected' : '') + '>' + Math.round(t * 100) + '%</option>'; }).join('') + '</select></label>' +
         '<div class="small muted" id="labStat">' + statLine() + '</div>' + questionLine() : '');
@@ -303,6 +358,6 @@
     var nav0 = window.CFPCoach.onNavigate;
     window.CFPCoach.onNavigate = function (t) { var o = nav0.apply(this, arguments); if (t === 'mobile') try { renderSettings(); } catch (e) {} return o; };
   }
-  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, questionWorkload: questionWorkload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
+  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, questionWorkload: questionWorkload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, earlyRepeats: earlyRepeats, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll); else renderAll();
 })();

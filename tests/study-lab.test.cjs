@@ -5,15 +5,15 @@ const root = path.resolve(__dirname, '..');
 const opened = []; test.after(() => opened.forEach((d) => d.window.close()));
 class Local extends ResourceLoader {
   fetch(url) {
-    const p = new URL(url).pathname.slice(1);
+    const p = new URL(url).pathname.replace(/^\/CFP-Study-Lab\//, '/').slice(1);
     if (p === 'vendor/chart.umd.js') return Promise.resolve(Buffer.from('window.Chart=function(){this.destroy=function(){}};'));
     if (p === 'cfp-gist-sync.js') return Promise.resolve(Buffer.from('/* sync excluded */'));
     const f = path.resolve(root, p); return f.startsWith(root + path.sep) && fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : null;
   }
 }
-async function open(saved, extra) {
+async function open(saved, extra, url) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', (e) => errors.push(e.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), { url: 'https://cfp.test/', runScripts: 'dangerously', resources: new Local(), pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), { url: url || 'https://cfp.test/', runScripts: 'dangerously', resources: new Local(), pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
     w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {}; w.confirm = () => true; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
     if (saved) w.localStorage.setItem('cfpStudyHome.v1', saved);
     Object.keys(extra || {}).forEach((k) => w.localStorage.setItem(k, extra[k]));
@@ -37,7 +37,7 @@ test('lab is off by default: forecast card says not enough data, no FSRS filter,
   assert.equal(el.querySelectorAll('.lab-row').length, 9);
   assert.match(el.textContent, /Not enough answers yet/); assert.match(el.textContent, /not enough data \(0\)/); assert.match(el.textContent, /0 of 9 modules measured/);
   assert.doesNotMatch(el.textContent, /NaN|undefined/);
-  assert.deepEqual(JSON.parse(a.eval('JSON.stringify(CFPLAB.cfg())')), { fsrs: false, weak: false, target: 0.9 });
+  assert.deepEqual(JSON.parse(a.eval('JSON.stringify(CFPLAB.cfg())')), { fsrs: false, weak: false, fresh: false, target: 0.9 });
   assert.equal(a.$('#studySession option[value="due"]'), null);
   assert.deepEqual(JSON.parse(a.eval('JSON.stringify(S.cards)')), CARDS0);
   assert.equal(a.ls('cfp:lab:v1'), null); assert.equal(a.ls('cfp:lab:fsrs:v1'), null);
@@ -253,4 +253,93 @@ test('Studio headline: weakest module is on the first screen (second button, or 
   assert.ok(!none.includes('Weakest') && !thin.includes('Weakest'), 'no lab data: headline unchanged');
   const active = ctx.homeHero(d(1, { weak }, { active: { course: 'FP513' } }));
   assert.ok(!active.includes('Weakest'), 'a saved session keeps its Resume headline');
+});
+
+/* ---------- version line on the first screen ---------- */
+// The real Studio page, drawn in jsdom with a stubbed snapshot (its host page is not needed for the text).
+async function studioToday(app) {
+  const vc = new VirtualConsole(), errs = []; vc.on('jsdomError', (e) => { if (!/navigation/i.test(e.message)) errs.push(e.message); });
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'study-studio.html'), 'utf8'), { url: 'https://cfp.test/study-studio.html', runScripts: 'dangerously', resources: new Local(), pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
+    w.scrollTo = () => {}; w.StudyMetrics = { snapshot: () => Object.assign({ ready: false }, app ? { app } : {}) };
+  } });
+  opened.push(dom);
+  await new Promise((r) => dom.window.addEventListener('load', () => setTimeout(r, 15)));
+  dom.window.Studio.open('today');
+  return { lead: dom.window.document.querySelector('#left .lead'), errs };
+}
+test('version line: read from the app\'s own marker, "Test copy" everywhere except the live address', async () => {
+  const marker = /APP_VERSION = '(v[\d.]+)'/.exec(fs.readFileSync(path.join(root, 'scripts/build_index.mjs'), 'utf8'))[1];
+  const lab = await open(LEGACY), live = await open(LEGACY, null, 'https://mcdermottj639.github.io/CFP-Study-Lab/');
+  assert.deepEqual(JSON.parse(lab.eval('JSON.stringify(StudyMetrics.snapshot().app)')), { version: marker, test: true });
+  assert.deepEqual(JSON.parse(live.eval('JSON.stringify(StudyMetrics.snapshot().app)')), { version: marker, test: false });
+  assert.ok(!fs.readFileSync(path.join(root, 'study-lab.js'), 'utf8').includes(marker), 'no second copy of the version number');
+  lab.eval(`document.getElementById('cfpTkModal').remove()`);
+  assert.equal(lab.eval('StudyMetrics.snapshot().app.version'), '', 'no marker: nothing is guessed');
+  assert.deepEqual(lab.errors.concat(live.errors), []);
+});
+test('Studio Today prints the version beside the date; the test label only on a test copy; nothing without a version', async () => {
+  const t = await studioToday({ version: 'v9.8.7', test: true }), l = await studioToday({ version: 'v9.8.7', test: false });
+  assert.match(t.lead.querySelector('.ey').textContent, /FP513 v9\.8\.7 Test copy$/);
+  assert.equal(t.lead.querySelector('.hpVer b').textContent, 'Test copy');
+  assert.match(l.lead.querySelector('.ey').textContent, /FP513 v9\.8\.7$/); assert.equal(l.lead.querySelector('.hpVer b'), null);
+  const none = await studioToday(null), blank = await studioToday({ version: '', test: true });
+  assert.equal(none.lead.querySelector('.hpVer'), null); assert.equal(blank.lead.querySelector('.hpVer'), null);
+  assert.equal(none.lead.querySelector('h1').textContent, 'Today\u2019s study plan');
+  assert.deepEqual([].concat(t.errs, l.errs, none.errs, blank.errs), []);
+});
+
+/* ---------- no early repeats ---------- */
+// Objective 1.1.1 answered right yesterday: one question is due today, the rest wait. (`miss` = answered wrong, not due.)
+const EARLY = `(() => { const qs = MCQ.filter(q => q.m === 'FP513' && q.lo === 'LO 1.1.1' && moduleOf(q) !== 9), D = 86400000, now = Date.now(), C = CFPCoachCore;
+  S.coach = C.normalize(S.coach);
+  qs.forEach((q, i) => { const k = mcqKey(q), ok = i === 1 ? 0 : 1; S.attempts.push({ mod: 'FP513', domain: q.d, topic: q.t, correct: ok, ts: now - D, src: 'coach', questionKey: k });
+    S.coach.reviews[k] = { qKey: k, course: 'FP513', domain: q.d, topic: q.t, step: 1, due: C.addDay(C.day(), i === 0 ? 0 : 2), lastDay: C.addDay(C.day(), -1), at: now - D, wrong: ok ? 0 : 1, checks: 1, retained: !!ok }; });
+  save(); return JSON.stringify(qs.map(mcqKey)); })()`;
+const STEPS = `JSON.stringify(S.coach.active.steps.filter(s => s.q).map(s => { const r = S.coach.reviews[s.originalKey]; return { k: s.originalKey, state: !r ? 'new' : r.due <= CFPCoachCore.day() ? 'due' : r.wrong ? 'missed' : 'early' }; }))`;
+test('no early repeats: off keeps the coach exactly as it was; on, a question answered right waits for its review', async () => {
+  const off = await open(LEGACY), on = await open(LEGACY, { 'cfp:lab:v1': JSON.stringify({ fresh: true }) });
+  const keys = JSON.parse(off.eval(EARLY)); on.eval(EARLY); assert.ok(keys.length >= 5, 'fixture objective has enough questions');
+  const progress = `JSON.stringify([S.attempts, S.coach.reviews, S.mcqDue, S.misses, S.cards])`, was = on.eval(progress);
+  const go1 = `CFPCoach.launch(10, null, { course: 'FP513', mod: 1, lo: 'LO 1.1.1' }, true)`;
+  off.eval(go1); on.eval(go1);
+  const a = JSON.parse(off.eval(STEPS)), b = JSON.parse(on.eval(STEPS)), n = (x, s) => x.filter((q) => q.state === s).length;
+  assert.ok(n(a, 'early') >= 3, 'today\'s app fills the session with questions that are not due (the baseline this switch is for)');
+  assert.equal(n(b, 'early'), 0); assert.equal(n(b, 'due'), 1, 'the due review still comes first'); assert.equal(b[0].state, 'due');
+  assert.equal(n(b, 'missed'), 1, 'a question last answered wrong keeps its place'); assert.ok(n(b, 'new') >= 3);
+  assert.equal(b.length, a.length, 'same number of questions'); assert.equal(on.eval(progress), was, 'starting a session changes no answer, review date or card');
+  assert.deepEqual(off.errors.concat(on.errors), []);
+});
+test('no early repeats: only the order changes, saved progress is untouched, and a hand-picked objective still wins', async () => {
+  const a = await open(LEGACY); const keys = JSON.parse(a.eval(EARLY));
+  const list = `JSON.stringify(CFPCoachCore.rankQuestions(MCQ.filter(q => q.m === 'FP513'), S.coach, S.attempts).map(mcqKey))`;
+  const before = JSON.parse(a.eval(list)), saved = a.eval('JSON.stringify(S)');
+  a.eval('CFPLAB.set({ fresh: true })');
+  const after = JSON.parse(a.eval(list));
+  assert.deepEqual(after.slice().sort(), before.slice().sort(), 'nothing is dropped or added');
+  const waitKeys = keys.filter((k, i) => i > 1); assert.deepEqual(after.slice(-waitKeys.length).sort(), waitKeys.slice().sort(), 'waiting questions go last');
+  assert.deepEqual(after.slice(0, -waitKeys.length), before.filter((k) => !waitKeys.includes(k)), 'everything else keeps the app\'s own order');
+  assert.equal(a.eval('JSON.stringify(S)'), saved, 'ordering writes nothing');
+  a.eval(`FP513COURSE.select({ lo: 'LO 1.1.1' })`);
+  a.eval(`CFPCoach.launch(10, null, { course: 'FP513', mod: 1, lo: 'LO 1.1.1' }, true)`);
+  const steps = JSON.parse(a.eval(STEPS)), want = Math.min(keys.length, steps.length);
+  assert.ok(want >= 5 && steps.slice(0, want).every((s) => keys.includes(s.k)), 'an objective picked by hand is practised as asked, waiting questions included');
+  a.eval('CFPLAB.set({ fresh: false })'); assert.equal(a.eval(list), JSON.stringify(before));
+  assert.deepEqual(a.errors, []);
+});
+test('no early repeats: Settings switch saves the choice and shows the count from the learner\'s own coach answers', async () => {
+  const a = await open(LEGACY);
+  a.eval('go("mobile")'); assert.ok(a.$('#labFresh')); assert.equal(a.$('#labFresh').checked, false, 'off by default'); assert.equal(a.$('#labEarly'), null, 'no coach answers yet: no count');
+  // One question, right on day 0 (next review +1 day), again on day 1 (due: not early), day 2 (review due day 4: early), day 9 (due: not early).
+  // A second one, wrong on day 5 and repeated on day 5: a repair, never an early repeat. A quiz answer (not coach) is not counted.
+  a.eval(`(() => { const k = MCQ.filter(q => q.m === 'FP513').map(mcqKey), D = 86400000, base = Date.now() - 12 * D;
+    const at = (key, d, ok, src) => S.attempts.push({ mod: 'FP513', correct: ok, ts: base + d * D, src: src || 'coach', questionKey: key });
+    at(k[0], 0, 1); at(k[0], 1, 1); at(k[0], 2, 1); at(k[0], 9, 1); at(k[1], 5, 0); at(k[1], 5.001, 1); at(k[0], 9.5, 1, 'mcq'); save(); })()`);
+  assert.deepEqual(JSON.parse(a.eval('JSON.stringify(CFPLAB.earlyRepeats(30))')), { n: 6, early: 1 });
+  assert.deepEqual(JSON.parse(a.eval('JSON.stringify(CFPLAB.earlyRepeats(5))')), { n: 1, early: 0 });
+  const saved = a.eval('JSON.stringify(S)'); a.eval('go("mobile")');
+  assert.match(a.$('#labEarly').textContent, /Last 30 days: 1 of 6 coach answers were early repeats \(17%\)/);
+  a.$('#labFresh').checked = true; a.$('#labFresh').dispatchEvent(new a.w.Event('change', { bubbles: true }));
+  assert.equal(a.eval('CFPLAB.cfg().fresh'), true); assert.equal(JSON.parse(a.ls('cfp:lab:v1')).fresh, true); assert.equal(a.$('#labFresh').checked, true);
+  assert.equal(a.eval('JSON.stringify(S)'), saved, 'the switch and the count never touch saved progress');
+  assert.deepEqual(a.errors, []);
 });

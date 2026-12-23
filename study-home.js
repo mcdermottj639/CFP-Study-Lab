@@ -244,6 +244,10 @@ function today() {
   const d = homeData();
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   const weak = homeTopics(d, 0)[0];
+  // Lab: version (from the app's own marker, study-lab.js) and a test-copy label, beside the date.
+  const build = d.app?.version
+    ? ` <span class="hpVer">${esc(d.app.version)}${d.app.test ? ' <b>Test copy</b>' : ''}</span>`
+    : '';
   const queue = d.ready
     ? action(
         'clock',
@@ -290,7 +294,7 @@ function today() {
         "native('dash')",
       );
   return [
-    `${lead(date + ' &nbsp; / &nbsp; FP513', 'Today’s study plan', duoTools())}
+    `${lead(date + ' &nbsp; / &nbsp; FP513' + build, 'Today’s study plan', duoTools())}
     ${homeHero(d)}
     <section><div class="grid tri">${[3, 10, 25].map((m, i) => B(`<span class="num">${m} min</span>${icon('up')}<small>${['Quick recall', 'Bond lesson', 'Client case'][i]}</small>`, `begin(${m})`, 'tile ' + (i === 1 ? 'on' : ''))).join('')}</div>${homeCourse(d)}</section>
     <section class="card stack">${head('Your progress', link('Details', go('progress')))}${metrics(d)}<div class="rule">${roadmap(d)}</div></section>

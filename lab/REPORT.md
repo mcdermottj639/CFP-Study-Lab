@@ -1,15 +1,17 @@
-ran_at: 2026-12-23T01:27:00-05:00
+ran_at: 2026-12-23T17:20:00-05:00
 
-CFP Study Lab, Dec 23: weakest module now sits on the first screen
+CFP Study Lab, Dec 23 (extra round): first screen now shows the version and "Test copy"
 
-| Measure | Tonight (was) |
+| Measure | This round (was) |
 |---|---|
-| Tests passing | 123 of 123 (was 122 of 122) |
-| Weakest module inside the first screen | 7 of 7 screen sizes (was 0 of 7) |
-| Screen checks, light and dark | 28 of 28 (was 15 of 15, fewer views) |
-| Simulated reviews a day, FSRS vs current | 6.95 vs 8.70 (not rerun, code untouched) |
+| Version on the first screen | 26 of 26 views (was not shown) |
+| Repeats that were not due, switch on | 0 of 6 questions (was 4 of 6) |
+| FP513 objectives reached by Feb 15, simulated | 17–21 of 48 (was 5–9) |
+| Tests passing | 128 of 128 (was 123 of 123) |
 
-Kept: the headline card on Studio's Today has a second button, "Weakest: M6 · 43% · Start there", which opens the coach on that module. When the headline is already your weakest module, the card says so instead.
+Kept: the version line, and a new switch in Settings → Study lab, "No early repeats in coach sessions". It is off by default. A question you got right waits for its review date, so new ones come sooner.
+
+The catch: more reviews pile up (about 50 waiting, was about 20), and in one of four simulated settings the exam score did not improve. The simulation assumes 10-minute coach sessions only, starting from zero.
 
 Not in your real app yet. Say 'ship it' for the CFP Study Lab in a Claude chat to put it live.
 
