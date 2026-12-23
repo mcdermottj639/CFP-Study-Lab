@@ -20,7 +20,14 @@
 
   var STOP = toSet('a an the and or but if then than that this these those of to in on at by for from with without into onto over under as is are was were be been being am do does did done has have had having it its it\'s they them their there here he she him her his hers we us our you your i me my mine what when where who whom whose why how which while also any each other such same so very can may might must will shall just only not no nor too more most less least much many few all both either neither one two per via vs about after before during between through up down out off again further once own s t');
   // Question-stem filler: dropped when a whole question is pasted (never from typed searches).
-  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves happen happens happened since bought extra let');
+  var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves happen happens happened since bought extra let rather comparing compare compares compared');
+  // A filler word stays when it is the first half of a CFP term (search lab, Dec 17 2026: "current yield" lost "current").
+  var KEEPNEXT = { current: toSet('yield ratio asset liability') };
+  // "7-pay" and "seven pay", "5-year" and "five year" are the same words (a digit joined to a word by a hyphen).
+  var NUMW = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+  // In a typed search a number word sharpens the ranking but is not required: "10-year treasury" still finds
+  // every treasury + year result, and "seven pay test" no longer fails when the material writes "7-pay".
+  var SOFTNUM = toSet('two three four five six seven eight nine ten'.split(' ').map(stem).join(' '));
 
   // Common client first names used in question stories (paste mode only, and only when the pasted text
   // capitalizes every use). Names that double as CFP words are left out on purpose: bill, grant, mark,
@@ -71,7 +78,26 @@
     ['ptp', 'publicly traded partnership'], ['mlp', 'master limited partnership'], ['llc', 'limited liability company'],
     ['flp', 'family limited partnership'], ['ab', 'a b trust'], ['csv', 'cash surrender value'],
     ['coi', 'cost of insurance'], ['ad&d', 'accidental death dismemberment'],
-    ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['oop', 'out of pocket']
+    ['moop', 'maximum out of pocket'], ['moop', 'out of pocket maximum'], ['moop', 'out of pocket limit'], ['moop', 'out of pocket max'], ['moop', 'max out of pocket'], ['oop', 'out of pocket'],
+    ['ownocc', 'own occupation'], ['ownocc', 'own occ'], ['anyocc', 'any occupation'], ['anyocc', 'any occ'],
+    ['regz', 'regulation z'], ['regz', 'reg z'], ['tila', 'truth in lending act'], ['tila', 'truth in lending'],
+    // Shorthand the study material itself defines in brackets (search lab, Dec 19 2026). Phrases made only of everyday
+    // words ("holding period return", "actual cash value") used to lose every word to the too-common filter in a paste.
+    // Left out on purpose: pv, fv, di, vl (measured: pushed the right result from 1st to 2nd), go, tips, sec, rc.
+    ['acv', 'actual cash value'], ['pap', 'personal auto policy'], ['bop', 'businessowners policy'],
+    ['bop', 'business owners policy'], ['eia', 'equity indexed annuity'], ['eiul', 'equity indexed universal life'],
+    ['boe', 'business overhead expense'], ['nar', 'net amount at risk'], ['nfip', 'national flood insurance program'],
+    ['cpp', 'commercial package policy'], ['plup', 'personal liability umbrella policy'], ['um', 'uninsured motorist'],
+    ['uim', 'underinsured motorist'], ['ltd', 'long term disability'], ['std', 'short term disability'],
+    ['adl', 'activities of daily living'], ['hlv', 'human life value'], ['glwb', 'guaranteed lifetime withdrawal benefit'],
+    ['gmib', 'guaranteed minimum income benefit'], ['gmab', 'guaranteed minimum accumulation benefit'],
+    ['gmwb', 'guaranteed minimum withdrawal benefit'], ['rila', 'registered index linked annuity'],
+    ['gdp', 'gross domestic product'], ['fmv', 'fair market value'], ['fcra', 'fair credit reporting act'],
+    ['ecoa', 'equal credit opportunity act'], ['fcba', 'fair credit billing act'], ['apr', 'annual percentage rate'],
+    ['aotc', 'american opportunity tax credit'], ['ear', 'effective annual rate'], ['hpr', 'holding period return'],
+    ['oid', 'original issue discount'], ['noi', 'net operating income'], ['ips', 'investment policy statement'],
+    ['taa', 'tactical asset allocation'], ['roe', 'return on equity'], ['eps', 'earnings per share'],
+    ['dca', 'dollar cost averaging'], ['drip', 'dividend reinvestment plan']
   ];
   var ALIAS = { copayment: 'copay', copayments: 'copay', copays: 'copay', ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
 
@@ -111,6 +137,7 @@
       .replace(/\b(401|403|457)\s*-\s*([a-z])\b/g, '$1$2')
       .replace(/\bsec(?:tion|\.)?\s*(\d{2,4}[a-z]?)\b/g, 'section $1')
       .replace(/[’']s\b/g, '')
+      .replace(/\b([2-9]|10)-(?=[a-z])/g, function (_, n) { return NUMW[n] + ' '; })
       .replace(/ad\s*&\s*d/g, 'ad&d')
       .replace(/[^a-z0-9&%$.]+/g, ' ')
       .replace(/(\d)\.(\d)/g, '$1_$2')
@@ -144,19 +171,71 @@
         // Indexed text keeps the phrase's own words too, so "qualified longevity annuity" (no "contract")
         // still finds a card that spells out "Qualified Longevity Annuity Contract (QLAC)".
         if (opts.index) for (var q = 0; q < hit.toks.length; q++) if (!STOP[ws[i + q]] && !STOP[hit.toks[q]]) out.push({ t: hit.toks[q], w: ws[i + q] });
+        // A typed search that spells the phrase out keeps its words as optional terms: they never filter a result out,
+        // but a card that spells the phrase out still ranks above one that only mentions the shorthand in passing.
+        if (opts.soft) for (var q2 = 0; q2 < hit.toks.length; q2++) if (!STOP[ws[i + q2]] && !STOP[hit.toks[q2]]) out.push({ t: hit.toks[q2], w: ws[i + q2], soft: 1 });
         i += hit.toks.length - 1; continue;
       }
       var t = st[i];
       // George is a scenario name in CFP questions, regardless of case or possessive.
       if (!opts.index && ws[i] === 'george') continue;
       if (STOP[ws[i]] || STOP[t]) continue;
-      if (opts.paste && (FILLER[ws[i]] || FILLER[t])) continue;
+      if (opts.paste && (FILLER[ws[i]] || FILLER[t]) && !(KEEPNEXT[ws[i]] && KEEPNEXT[ws[i]][st[i + 1]])) continue;
       if (!/[a-z]/.test(t) && !opts.keepNumbers && !/^(401|403|457|529|1031|1035|2503|72|79|83|121|179|1244|6166|6013)$/.test(t)) continue;
       if (t.length < 2 && !ABBR_SET[t]) continue;
       out.push({ t: t, w: ws[i] });
     }
     return out;
   }
+
+  // ---- the measure a question asks for (search lab, Dec 23 2026) ----
+  // "What is the conversion value of one bond?" names what the answer is about; the rating, the call date and the
+  // analyst are side facts. Used in paste mode only. Counted: the phrase after "what is the", "calculate the",
+  // "what ... does/would", or inside "what does ... mean". "What is this called?" and "which rule ..." ask FOR a name,
+  // so they give nothing.
+  var ASKEND = toSet('if when that who whom which does did do is are was were should would can could must will may mean means after before as using under assuming than while because used based be has have had it he she they you i we not where during until these those but');
+  function askSentence(text) {
+    var s = plain(text).replace(/\b(Mr|Mrs|Ms|Dr|St|vs|Inc|Co|U\.S)\./g, '$1').match(/[^.!?]*(?:\.\d[^.!?]*)*[.!?]?/g) || [];
+    for (var i = s.length - 1; i >= 0; i--) if (/\?\s*$/.test(s[i]) || /^\s*(?:calculate|compute|determine|find|estimate)\b/i.test(s[i])) return s[i];
+    return '';
+  }
+  // The words after the trigger, up to the first verb or punctuation mark (at most eight).
+  function askWords(text) {
+    var s = askSentence(text); if (!s || /\b(?:called|known as|termed|named)\b/i.test(s)) return [];
+    var m = /\bwhat (?:does|do|did)\s+(.+?)\s+means?\b/i.exec(s) || /\bwhat\s+(?:is|are|was|were|will be|would be)\s+(.+)$/i.exec(s) ||
+      /\b(?:calculate|compute|determine|find|estimate)\s+(.+)$/i.exec(s) || /\bwhat\s+((?!(?:is|are|was|were|will|would|does|do|did)\b).+)$/i.exec(s);
+    if (!m) return [];
+    var ws = m[1].replace(/[’']s\b/g, ' \u0001 ').replace(/s[’'](?=\s)/g, 's \u0001 ').replace(/-/g, ' ').split(/\s+/), out = [], prep = false;
+    for (var i = 0; i < ws.length && out.length < 8; i++) {
+      var w = ws[i].toLowerCase().replace(/[^a-z0-9&\u0001]/g, '');
+      // An owner: "the bond's conversion value" → what follows it; "the Sharpe ratio of Ana's fund" → what comes before it.
+      if (w === '\u0001') { if (prep) { out.pop(); break; } out = []; continue; }
+      if (!w) continue;
+      if (ASKEND[w]) break;
+      if (/^(?:of|for|on|in|at|to|from|by|with|per)$/.test(w)) prep = true;
+      out.push(w);
+      if (/[,;:?.!()]$/.test(ws[i])) break;
+    }
+    return out;
+  }
+  function askTokens(text) {
+    var seen = Object.create(null);
+    return tokens(askWords(text).join(' ')).map(function (x) { return x.t; }).filter(function (t) { if (seen[t]) return false; seen[t] = 1; return true; });
+  }
+  // The longest run of those words that the material itself names: one title, card front or practice question's own ask
+  // holds all of them ("total debt to income ratio" → debt income ratio). One plain word ("risk", "price") is too
+  // general; one shorthand (HPR, NOI) is enough. A phrase that more than 2% of the material names says too little.
+  function askedFor(ix, text) {
+    var t = askTokens(text), most = Math.max(3, ix.n * 0.02);
+    for (var n = t.length; n > 0; n--) for (var i = 0; i + n <= t.length; i++) {
+      var run = t.slice(i, i + n), c = 0;
+      if (n < 2 && !ABBR_SET[run[0]]) continue;
+      for (var k = 0; k < ix.entries.length && c <= most; k++) if (holdsAll(ix.entries[k].head, run)) c++;
+      if (c && c <= most) return run;
+    }
+    return [];
+  }
+  function holdsAll(head, run) { for (var i = 0; i < run.length; i++) if (!head[run[i]]) return false; return true; }
 
   // ---- index ----
   // docs: [{id, title, text, ...anything}] — text may be HTML; title is weighted higher.
@@ -168,7 +247,14 @@
       tt.forEach(function (x) { title[x.t] = 1; });
       bt.forEach(function (x, i) { tf[x.t] = (tf[x.t] || 0) + 1; (pos[x.t] = pos[x.t] || []).push(i); });
       Object.keys(tf).forEach(function (k) { df[k] = (df[k] || 0) + 1; if (d.type !== 'mcq') edf[k] = (edf[k] || 0) + 1; });
-      out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length });
+      // head = what the result is about: its title and a card's front, or a practice question's own ask.
+      var head = Object.create(null);
+      if (d.type === 'mcq') askTokens(plain(d.text).split('?')[0] + '?').forEach(function (t) { head[t] = 1; });
+      else {
+        tt.forEach(function (x) { head[x.t] = 1; });
+        if (d.type === 'card') tokens(plain(d.text).split(' \u2014 ')[0], { index: 1 }).forEach(function (x) { head[x.t] = 1; });
+      }
+      out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length, head: head, headN: Object.keys(head).length });
     });
     var vocab = Object.keys(df);
     // edf = how many TEACHING docs (cards, readers, cheat sheets, formulas — everything but question stems) use a term.
@@ -264,14 +350,23 @@
       a.imp = idf(ix, a.ref) * sat * (a.fuzzy ? 0.7 : 1) * (a.abbr ? 1.6 : 1);
       a.score = a.imp * (1 + 0.5 * Math.log(a.n));
     });
-    list.sort(function (a, b) { return b.score - a.score; });
-    return list.slice(0, max).map(function (a) { return { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 }; });
+    // The words of the measure the question asks for always get a slot, and carry the whole phrase to search().
+    var ask = askedFor(ix, text), asked = Object.create(null); ask.forEach(function (t) { asked[t] = 1; });
+    function byScore(a, b) { return b.score - a.score; }
+    var top = list.sort(function (a, b) { return (asked[b.t] || 0) - (asked[a.t] || 0) || byScore(a, b); }).slice(0, max).sort(byScore);
+    ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
+    return top.map(function (a) {
+      var o = { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 };
+      if (asked[a.t]) o.ask = ask;
+      return o;
+    });
   }
 
   // Is the pasted question asking for a number? Then a worked question or formula is the best match.
+  // "What return should she require", "what current yield does it offer" ask for a number too (search lab, Dec 20 2026).
   function pasteKind(text) {
     var s = plain(text), nums = (s.match(/\$\s?\d|\d\s?%|\b\d{1,3}(?:,\d{3})+\b/g) || []).length;
-    return nums >= 2 && /\b(how much|calculate|compute|what (?:is|are|was|will be|would be) (?:the|his|her|their) |amount|must \w+ pay|will \w+ (?:pay|receive|owe))\b/i.test(s) ? 'calc' : 'concept';
+    return nums >= 2 && /\b(how much|calculate|compute|what (?:is|are|was|will be|would be) (?:the|his|her|their) |amount|must \w+ pay|what (?:\w+ ){0,2}(?:return|rate|yield|price|value|ratio|percentage|range|payment|premium|gain|basis) |will \w+ (?:pay|receive|owe))\b/i.test(s) ? 'calc' : 'concept';
   }
 
   // How much each kind of result counts. Readers explain, so they lead by default; when the pasted question
@@ -294,20 +389,35 @@
     opts = opts || {};
     var terms;
     if (typeof query === 'string') {
-      var seen = Object.create(null);
-      terms = tokens(query).filter(function (x) { if (seen[x.t]) return false; seen[x.t] = 1; return true; });
+      var seen = Object.create(null), digit = Object.create(null);
+      // "5 year rule" typed with a bare digit reads as "five year rule" (an optional number word, see SOFTNUM).
+      query = query.replace(/\b([2-9]|10)\s+(?=[a-z])/gi, function (_, n) { digit[NUMW[n]] = n; return NUMW[n] + ' '; });
+      var all0 = tokens(query, { soft: 1 }), hard = Object.create(null);
+      all0.forEach(function (x) { if (digit[x.w]) x.w = digit[x.w]; });
+      all0.forEach(function (x) { if (!x.soft) hard[x.t] = 1; });
+      terms = all0.filter(function (x) { if (seen[x.t] || (x.soft && hard[x.t])) return false; seen[x.t] = 1; return true; });
     } else terms = query.terms || [];
     if (!terms.length) return { hits: [], terms: [], partial: false };
     var groups = terms.map(function (x) {
       var alts = expand(ix, x.t);
       var w = alts.length ? Math.max(0.4, idf(ix, alts[0].t)) : 0;
-      return { t: x.t, w: w, alts: alts, word: x.w };
+      return { t: x.t, w: x.soft ? w * 1 : w, alts: alts, word: x.w, soft: x.soft };
     }).filter(function (g) { return g.alts.length; });
+    var maxW = groups.reduce(function (m, g) { return Math.max(m, g.w); }, 0) || 1;
     var totalW = groups.reduce(function (s, g) { return s + g.w; }, 0);
     if (!groups.length) return { hits: [], terms: terms, groups: [], partial: false };
+    // A result that is about the measure the question asks for (its title, card front or own ask names it) is lifted,
+    // up to 3x for the whole phrase, less when its title also lists other things. Dropping one of the phrase's chips
+    // switches this off. Search lab, Dec 23 2026: strength 2-4 and damping 0.05-0.2 score about the same.
+    var withAsk = terms.filter(function (x) { return x.ask; }), ask = withAsk.length && withAsk.length === withAsk[0].ask.chips ? withAsk[0].ask : null;
+    var askW = ask ? ask.map(function (t) { return Math.max(0.4, idf(ix, t)); }) : [], askSum = askW.reduce(function (a, b) { return a + b; }, 0);
+    function about(e) {
+      var got = 0; ask.forEach(function (t, i) { if (e.head[t]) got += askW[i]; });
+      return Math.pow(got / askSum, 2) / (1 + 0.1 * Math.max(0, e.headN - ask.length));
+    }
     var res = [];
     ix.entries.forEach(function (e) {
-      var sc = 0, got = 0, hits = {}, nGot = 0, firstPos = [];
+      var sc = 0, got = 0, hits = {}, nGot = 0, nReq = 0, firstPos = [];
       groups.forEach(function (g) {
         var best = 0, bt = null;
         for (var i = 0; i < g.alts.length; i++) {
@@ -315,10 +425,12 @@
           // Title boost: strong for a typed search (2-3 words naming a topic), small for a pasted question —
           // one of ten pasted key terms in a title ("performance") is weak evidence and used to outrank the
           // result that matched the question's specific words (search lab, Dec 11 2026: 2.2 → 0.5 in paste mode).
-          var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
+          // Typed: the boost follows the word's rarity among the typed words, so a title that holds only the common
+          // word ("bias" in "anchoring bias") no longer outranks the item about the rare one (search lab, Dec 20 2026).
+          var s = a.f * ((e.title[a.t] ? (opts.paste ? 0.5 : 2.2 * g.w / maxW) : 0) + 1 + 0.35 * Math.min(Math.log(tf) / Math.LN2, 3));
           if (s > best) { best = s; bt = a.t; }
         }
-        if (best) { sc += g.w * best; got += g.w; nGot++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
+        if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t] && !g.soft) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
       });
       if (!nGot) return;
       var cov = totalW ? got / totalW : 0;
@@ -326,12 +438,13 @@
       if (firstPos.length >= 2 && !opts.paste) near = nearBonus(firstPos);
       var lenNorm = 1 + 0.18 * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
-      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW;
-      res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, hits: hits });
+      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1);
+      res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, req: nReq, hits: hits });
     });
     var all = groups.length, partial = false;
     if (!opts.paste && all > 1) {
-      var full = res.filter(function (r) { return r.n === all; });
+      var need = groups.filter(function (g) { return !SOFTNUM[g.t] && !g.soft; }).length;
+      var full = need ? res.filter(function (r) { return r.req === need; }) : res.filter(function (r) { return r.n === all; });
       if (full.length) res = full; else partial = true;
     }
     res.sort(function (a, b) { return b.score - a.score; });
@@ -422,6 +535,6 @@
   }
 
   return { bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
-    keyTerms: keyTerms, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
+    keyTerms: keyTerms, askedFor: askedFor, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });

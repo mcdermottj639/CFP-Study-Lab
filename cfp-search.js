@@ -253,7 +253,9 @@
     } else {
       st.kind = null;
       res = C.search(ix, q, { typeWeight: C.typeWeight() });
-      st.terms = res.groups ? res.groups.map(function (g) { return { t: g.t, w: g.word }; }) : [];
+      // A typed shorthand phrase also searches its single words (soft); the saved list shows only what was typed.
+      var typed = res.groups || [], shown = typed.filter(function (g) { return !g.soft; });
+      st.terms = (shown.length ? shown : typed).map(function (g) { return { t: g.t, w: g.word }; });
     }
     st.last = res; render();
   }

@@ -146,3 +146,122 @@ test('George is never a query term in typed or pasted searches', () => {
     assert.deepEqual(C.keyTerms(index, name + ' duration').map(t => t.w), ['duration']);
   }
 });
+
+// Search lab, Dec 17 2026 (night 5).
+test('a digit joined to a word is the number word: "7-pay" ↔ "seven pay", "5-year" ↔ "five year"', () => {
+  assert.deepEqual(C.words('fails the 7-pay test under the 5-year rule'), ['fails', 'the', 'seven', 'pay', 'test', 'under', 'the', 'five', 'year', 'rule']);
+  assert.deepEqual(C.words('a 401(k) loan, $7 fee, 110-volt, 2 of 6 ADLs'), ['a', '401k', 'loan', '$7', 'fee', '110', 'volt', '2', 'of', '6', 'adls']);
+  const docs = [
+    { id: 'mec', title: 'MEC', text: 'A policy that fails the 7-pay test becomes a modified endowment contract.' },
+    { id: 'pay', title: 'Pay test', text: 'An unrelated pay test for a plan.' },
+    { id: 'tsy', title: 'Treasury notes', text: 'A Treasury note matures in 2 to 10 years; the 10-year note is the benchmark.' },
+    { id: 'bill', title: 'Treasury bills', text: 'A Treasury bill matures within one year.' }
+  ], x = C.buildIndex(docs);
+  const r = C.search(x, 'seven pay test');
+  assert.equal(r.partial, false); assert.equal(r.hits[0].doc.id, 'mec');
+  assert.equal(C.search(x, '7-pay test').hits[0].doc.id, 'mec');
+  // a number word sharpens the ranking but is not required in a typed search
+  const t = C.search(x, 'ten year treasury');
+  assert.equal(t.partial, false); assert.deepEqual(t.hits.map((h) => h.doc.id), ['tsy', 'bill']);
+});
+
+test('"current" stays a key word in front of yield / ratio / assets / liabilities, and is filler elsewhere', () => {
+  const tk = (s) => C.tokens(s, { paste: true }).map((x) => x.t);
+  assert.ok(tk('What is the current yield of the bond?').includes('current'));
+  assert.ok(tk('Compute her current ratio from current assets and current liabilities.').includes('current'));
+  assert.ok(!tk('She is currently employed and her current employer offers a plan.').includes('current'));
+  assert.ok(!tk('Rather than compare the two, which is better?').some((t) => t === 'rather' || t === 'compar'));
+});
+
+test('new shorthand: own/any occupation, Reg Z ↔ Regulation Z, Truth in Lending ↔ TILA, out-of-pocket max ↔ MOOP', () => {
+  const t = (s) => C.tokens(s).map((x) => x.t);
+  assert.deepEqual(t('own occupation'), ['ownocc']); assert.deepEqual(t('own-occ'), ['ownocc']); assert.deepEqual(t('any occupation'), ['anyocc']);
+  assert.deepEqual(t('Reg Z'), ['regz']); assert.deepEqual(t('Regulation Z'), ['regz']);
+  assert.deepEqual(t('Truth in Lending Act'), ['tila']); assert.deepEqual(t('truth in lending'), ['tila']);
+  assert.deepEqual(t('out of pocket max'), ['moop']); assert.deepEqual(t('max out-of-pocket'), ['moop']);
+  // the words of the phrase are still indexed, so "occupation" alone keeps finding it
+  assert.ok(C.tokens('own occupation', { index: 1 }).some((x) => x.t === 'occupation'));
+});
+
+test('shorthand the material defines: ACV, HPR, IPS, NOI, GDP, ADL … meet their spelled-out phrase', () => {
+  const t = (s) => C.tokens(s).map((x) => x.t);
+  assert.deepEqual(t('actual cash value'), ['acv']); assert.deepEqual(t('holding period return'), ['hpr']);
+  assert.deepEqual(t('investment policy statement'), ['ips']); assert.deepEqual(t('net operating income'), ['noi']);
+  assert.deepEqual(t('gross domestic product'), ['gdp']); assert.deepEqual(t('activities of daily living'), ['adl']);
+  assert.deepEqual(t('ADLs'), ['adl']); assert.deepEqual(t('long-term disability'), ['ltd']); assert.deepEqual(t('long-term care'), ['ltc']);
+  assert.deepEqual(t('equity-indexed annuity'), ['eia']); assert.deepEqual(t('equity-indexed universal life'), ['eiul']);
+  // present value / future value / disability income stay plain words (as shorthand they pushed the right result down)
+  assert.deepEqual(t('present value'), ['present', 'valu']); assert.deepEqual(t('disability income'), ['disability', 'incom']);
+  const ix = C.buildIndex([
+    { id: 'a', title: 'Insurance Limits', text: 'ACV = replacement cost minus depreciation.' },
+    { id: 'b', title: 'Homeowners', text: 'The roof is settled at actual cash value, not replacement cost.' },
+    { id: 'c', title: 'Whole Life', text: 'Cash value grows tax deferred; the actual premium is level.' }
+  ]);
+  // both spellings find both items, and the item that only shares the everyday words is not a match
+  assert.deepEqual(C.search(ix, 'actual cash value').hits.map((h) => h.doc.id).sort(), ['a', 'b']);
+  assert.deepEqual(C.search(ix, 'acv').hits.map((h) => h.doc.id).sort(), ['a', 'b']);
+  // a pasted question keeps the phrase as one key term even though each of its words is common
+  const kt = C.keyTerms(ix, 'After a storm the couple learned that their policy pays actual cash value on the roof. What does actual cash value mean for the claim they are about to file?', 10);
+  assert.ok(kt.some((x) => x.t === 'acv'));
+});
+
+test('a typed phrase that is shorthand keeps its words as optional terms: they rank, they never filter', () => {
+  const ix = C.buildIndex([
+    { id: 'def', title: 'Holding Period Return', text: 'What is the holding period return formula? HPR = (ending value - beginning value + income) / beginning value.' },
+    { id: 'aside', title: 'Return building blocks', text: 'Annualize an HPR with the geometric formula. HPR is not annual. Compare HPR only over equal periods. HPR ignores time.' },
+    { id: 'none', title: 'Bond holding', text: 'The holding period for a long-term gain is more than one year; the return is taxed at lower rates.' }
+  ]);
+  const r = C.search(ix, 'holding period return');
+  assert.deepEqual(r.hits.map((h) => h.doc.id), ['def', 'aside']);
+  assert.equal(r.partial, false);
+});
+
+test('a pasted question that asks "what return / yield / price …" with two amounts wants a number (search lab, Dec 20 2026)', () => {
+  assert.equal(C.pasteKind('The market should return 9% and bills yield 3%. What return should an investor require from a fund with a beta of 1.4?'), 'calc');
+  assert.equal(C.pasteKind('A bond with a 6% coupon trades at $920. What current yield does it offer?'), 'calc');
+  assert.equal(C.pasteKind('What return measure removes the effect of deposits and withdrawals?'), 'concept');
+  assert.equal(C.pasteKind('Which statement about the 80% coinsurance clause on a $300,000 home is correct?'), 'concept');
+});
+
+test('typed search: a title that holds only the common word does not outrank the item about the rare word', () => {
+  const docs = [{ id: 'rare', title: 'Behavioral finance', text: 'Anchoring bias: clinging to a first number such as a purchase price.' },
+    { id: 'common', title: 'Recency bias', text: 'Recent events get too much weight; compare with anchoring on a first number.' }];
+  for (let i = 0; i < 12; i++) docs.push({ id: 'b' + i, title: 'Bias ' + i, text: 'Another bias that investors show.' });
+  const r = C.search(C.buildIndex(docs), 'anchoring bias');
+  assert.equal(r.hits[0].doc.id, 'rare');
+  assert.equal(C.search(C.buildIndex(docs), 'recency bias').hits[0].doc.id, 'common');
+});
+
+/* Search lab, Dec 23 2026: what a pasted question asks for. */
+const ASK_DOCS = [
+  { id: 'calc', type: 'calc', title: 'Convertible bond — conversion value & premium', text: 'Conversion value = shares per bond x stock price.' },
+  { id: 'mcq', type: 'mcq', title: 'Convertibles', text: "Each bond can be exchanged for 40 shares and the stock is at $25. What is the bond's conversion value? $1,000 · $900 — Shares times the stock price." },
+  { id: 'side', type: 'reader', title: 'Convertible bonds and ratings', text: 'A rating agency grades the issuer of convertible bonds. An analyst checks the rating.' },
+  { id: 'sharpe', type: 'card', title: 'Risk measures', text: 'What is the Sharpe ratio? — Excess return per unit of standard deviation.' },
+  { id: 'hpr', type: 'card', title: 'Returns', text: 'What is the holding period return formula? — HPR = (end - start + income) / start.' }
+].concat(Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, type: 'card', title: 'Price and value ' + i, text: 'A price note ' + i + ' — Price, value and ratio are common words here.' })));
+test('asked-for measure: only a phrase the material names, never the question\'s side facts or a question that asks for a name', () => {
+  const ix = C.buildIndex(ASK_DOCS), ask = (q) => C.askedFor(ix, 'An analyst wrote a memo about a utility. ' + q).join(' ');
+  assert.equal(ask('What is the conversion value?'), 'conversion valu');
+  assert.equal(ask("What is the utility bond's conversion value today?"), 'conversion valu');
+  assert.equal(ask('Calculate the conversion value using the closing price.'), 'conversion valu');
+  assert.equal(ask("What is the Sharpe ratio of Ana's fund?"), 'sharp ratio', 'the owner after "of" does not hide the measure');
+  assert.equal(ask('What is the 3.5-year holding period return?'), 'hpr', 'one shorthand is enough; a decimal does not end the sentence');
+  assert.equal(ask('What is the conversion value?\nA. $1,000.50\nB. $900\nC. Neither of these'), 'conversion valu', 'pasted answer options change nothing');
+  ['What is the price?', 'What is this conversion value called?', 'Which bond has the higher conversion value?', 'What is the memo deadline?', 'How much does she pay?', 'The conversion value is $1,000.'].forEach((q) => assert.equal(ask(q), '', q));
+});
+test('asked-for measure: it keeps a key-term slot and lifts results about it; dropping its chip switches that off', () => {
+  const ix = C.buildIndex(ASK_DOCS), q = 'An analyst follows the rating of a utility that has issued convertible bonds. Each bond can be exchanged for 40 shares, and the stock is at $25, up from $22. What is the conversion value?';
+  const kt = C.keyTerms(ix, q, 10), on = C.search(ix, { terms: kt }, { paste: true });
+  assert.ok(kt.some((k) => k.t === 'conversion')); assert.ok(['calc', 'mcq'].includes(on.hits[0].doc.id), 'the worked conversion value leads');
+  const plain = C.search(ix, { terms: kt.map((k) => ({ t: k.t, w: k.w })) }, { paste: true });
+  assert.equal(plain.hits[0].doc.id, 'side', 'without it the side facts win (the miss this fixes)');
+  const dropped = kt.filter((k) => k.t !== 'conversion'), off = C.search(ix, { terms: dropped }, { paste: true });
+  assert.equal(off.hits[0].doc.id, 'side'); assert.deepEqual(off.hits.map((h) => h.score), C.search(ix, { terms: dropped.map((k) => ({ t: k.t, w: k.w })) }, { paste: true }).hits.map((h) => h.score));
+  assert.equal(kt.length, new Set(kt.map((k) => k.t)).size); assert.ok(C.keyTerms(ix, q, 3).length <= 3, 'never more terms than asked for');
+});
+test('typed search: a bare digit before a word is an optional number word ("5 year rule" = "five-year rule")', () => {
+  const ix = C.buildIndex([{ id: 'five', title: 'Roth accounts', text: 'The 5-year rule: earnings are tax free only after five years.' }, { id: 'r72', title: 'Rule of 72', text: 'Rule: years to double = 72 / rate. A quick year rule.' }, { id: 'y', title: 'Calendar', text: 'A tax year rule for estates.' }]);
+  const r = C.search(ix, '5 year rule'); assert.equal(r.hits[0].doc.id, 'five'); assert.equal(r.hits.length, 3, 'the number sharpens the order and never filters'); assert.equal(r.partial, false);
+  assert.ok(r.groups.some((g) => g.word === '5') && !r.groups.some((g) => g.word === 'five'), 'the saved term list keeps what was typed');
+});

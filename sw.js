@@ -1,5 +1,5 @@
 /* FP Study Lab — service worker (offline support) */
-const VERSION = 'v2.122.0';
+const VERSION = 'v2.123.0';
 const CORE_CACHE = `fpsl-core-${VERSION}`;
 const RUNTIME_CACHE = `fpsl-runtime-${VERSION}`;
 /* Infographics live in an UNVERSIONED cache so large images aren't re-downloaded
@@ -53,6 +53,9 @@ const CORE_ASSETS = [
   './cfp-search.css',
   './fp513-calc.js',
   './fp513-course.js',
+  './fsrs-core.js',
+  './fp513-forecast.js',
+  './study-lab.js',
   './duo.js',
   './duo.css',
   './today-glance.css',

@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const SRC = process.argv[2] || 'src/study-home.src.html';
 const OUT = 'index.html';
-const APP_VERSION = 'v2.122.0';
+const APP_VERSION = 'v2.123.0';
 let html = readFileSync(SRC, 'utf8');
 
 const HEAD = `
@@ -133,6 +133,9 @@ const TOOLKIT = `
 <script src="study-metrics.js"></script>
 <script src="study-shell.js"></script>
 <script src="study-learning.js"></script>
+<script src="fsrs-core.js"></script>
+<script src="fp513-forecast.js"></script>
+<script src="study-lab.js"></script>
 <script>
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(function(){});
