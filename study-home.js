@@ -179,7 +179,7 @@ function homeHero(d) {
   const f = d.focus,
     o = d.los?.[f?.id],
     minutes = d.week?.sessionMinutes;
-  let title, trail, detail, label, start;
+  let title, trail, detail, label, start, extra = '';
   if (['clients', 'check', 'quiz', 'lesson'].includes(resume)) {
     title =
       resume === 'clients'
@@ -216,6 +216,15 @@ function homeHero(d) {
               : 'Next up · ' + esc(topics[f.id]);
     label = 'Start coach' + ([3, 10, 25].includes(minutes) ? ' · ' + minutes + ' min' : '');
     start = `native('coach',${[3, 10, 25].includes(minutes) ? minutes : 10})`;
+    // Lab: the forecast's weakest measured module, in the first screen. Same module as the headline: a note in the
+    // eyebrow. A different one: a second button that starts the coach there.
+    const w = d.lab?.weak;
+    if (w && w.mod === f.mod) trail += ' · Weakest · ' + homeNum(w.pct) + '%';
+    else if (w)
+      extra = B(
+        'Weakest: M' + homeNum(w.mod) + ' · ' + homeNum(w.pct) + '%' +
+          (w.delta ? ' ' + (w.delta > 0 ? '▲ +' : '▼ −') + Math.abs(w.delta) : '') + ' · Start there',
+        "native('labweak')", 'hpWeak', 'arrow', 'title="' + esc(w.name) + '"');
   } else {
     title = 'Why did my bond fall?';
     trail = 'Module 4 · LO 4.1.1';
@@ -223,7 +232,7 @@ function homeHero(d) {
     label = 'Start lesson · 10 min';
     start = 'begin(10)';
   }
-  return `<section class="hero hpHero">${art}<div class="ey row"><i class="dot peach"></i>${trail}</div><h2 class="serif">${title}</h2><p>${detail}</p>${B(label, start, 'btn', 'arrow')}</section>`;
+  return `<section class="hero hpHero">${art}<div class="ey row"><i class="dot peach"></i>${trail}</div><h2 class="serif">${title}</h2><p>${detail}</p>${B(label, start, 'btn', 'arrow')}${extra}</section>`;
 }
 function homeCourse(d) {
   if (!d.ready) return link('Open study tools', "native('dash')", 'stack');
@@ -235,6 +244,10 @@ function today() {
   const d = homeData();
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   const weak = homeTopics(d, 0)[0];
+  // Lab: version (from the app's own marker, study-lab.js) and a test-copy label, beside the date.
+  const build = d.app?.version
+    ? ` <span class="hpVer">${esc(d.app.version)}${d.app.test ? ' <b>Test copy</b>' : ''}</span>`
+    : '';
   const queue = d.ready
     ? action(
         'clock',
@@ -244,6 +257,18 @@ function today() {
         tag(d.active ? 'Resume' : d.due ? 'Due' : 'Practice', d.due ? 'rust' : ''),
         'warm',
       ) +
+      (d.lab?.weak
+        ? action(
+            'trend',
+            'Weakest module · M' + homeNum(d.lab.weak.mod) + ' · ' + homeNum(d.lab.weak.pct) + '%',
+            esc(d.lab.weak.name) +
+              (d.lab.weak.delta ? ' · ' + (d.lab.weak.delta > 0 ? '▲ +' : '▼ −') + Math.abs(d.lab.weak.delta) + ' in 7 days' : '') +
+              ' · Start coach here',
+            "native('labweak')",
+            tag('Lab'),
+            'warm',
+          )
+        : '') +
       (weak
         ? action(
             'trend',
@@ -269,7 +294,7 @@ function today() {
         "native('dash')",
       );
   return [
-    `${lead(date + ' &nbsp; / &nbsp; FP513', 'Today’s study plan', duoTools())}
+    `${lead(date + ' &nbsp; / &nbsp; FP513' + build, 'Today’s study plan', duoTools())}
     ${homeHero(d)}
     <section><div class="grid tri">${[3, 10, 25].map((m, i) => B(`<span class="num">${m} min</span>${icon('up')}<small>${['Quick recall', 'Bond lesson', 'Client case'][i]}</small>`, `begin(${m})`, 'tile ' + (i === 1 ? 'on' : ''))).join('')}</div>${homeCourse(d)}</section>
     <section class="card stack">${head('Your progress', link('Details', go('progress')))}${metrics(d)}<div class="rule">${roadmap(d)}</div></section>
