@@ -2,7 +2,8 @@
 // the same session length, once with the coach's own 1/3/7/14/30-day review dates and once with FSRS review dates.
 // Every session is started with the Studio "Start coach" action and answered by clicking the coach's own buttons, so the
 // question choice (due first, then missed, untested, new) is the app's, not a copy of it. Synthetic progress only.
-//   NODE_PATH=<jsdom@26> node lab/sim-sessions.cjs [--days 54] [--minutes 10] [--seeds 6] [--target 0.9] [--memory fsrs|half] [--json]
+//   NODE_PATH=<jsdom@26> node lab/sim-sessions.cjs [--days 54] [--minutes 10] [--seeds 6] [--target 0.9] [--memory fsrs|half] [--policies a,b] [--json]
+// --policies picks which to run; the "above" count compares each with the first one listed.
 // Learner: p(correct) = R + (1 - R) * reasoning. Reasoning = sigmoid(objective skill - question difficulty); skill grows with
 // practice on the objective, new questions counting more than repeats (--transfer 0 switches that growth off). R = memory of
 // a question already seen, from one of two models so the result does not lean on FSRS's own curve: "fsrs" (FSRS dynamics with
@@ -85,12 +86,12 @@ async function life(policy, seed, o) {
     reviewRight: repeats ? reviewOk / repeats : 0, seenRight: mean(seen, (q) => p(q, o.days)), examRight: mean(all, (q) => p(q, o.days)), errors: app.errors.length };
   app.close(); return out;
 }
-const POLICIES = ['ladder', 'fsrs', 'ladder+fresh', 'fsrs+fresh'];
+const POLICIES = (arg('policies', '') || 'ladder,fsrs,ladder+fresh,fsrs+fresh').split(',');
 async function compare(o) {
   o = Object.assign({ days: 54, minutes: 10, seeds: 6, target: 0.9, memory: 'fsrs', transfer: 1 }, o); const res = {};
   for (const policy of POLICIES) { const rs = []; for (let s = 1; s <= o.seeds; s++) rs.push(await life(policy, s, o));
     res[policy] = {}; Object.keys(rs[0]).forEach((k) => { res[policy][k] = +(rs.reduce((a, r) => a + r[k], 0) / rs.length).toFixed(3); }); res[policy].per = rs.map((r) => +r.examRight.toFixed(4)); }
-  res.wins = {}; POLICIES.slice(1).forEach((k) => { res.wins[k] = res[k].per.filter((x, i) => x > res.ladder.per[i]).length + ' of ' + o.seeds; }); return { options: o, ...res };
+  res.wins = {}; POLICIES.slice(1).forEach((k) => { res.wins[k] = res[k].per.filter((x, i) => x > res[POLICIES[0]].per[i]).length + ' of ' + o.seeds; }); return { options: o, ...res };
 }
 module.exports = { compare, life, fsrsDates };
 if (require.main === module) compare({ days: +arg('days', 54), minutes: +arg('minutes', 10), seeds: +arg('seeds', 6), target: +arg('target', 0.9), memory: arg('memory', 'fsrs'), transfer: +arg('transfer', 1) }).then((r) => {
