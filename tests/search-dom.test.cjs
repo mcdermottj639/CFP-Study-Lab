@@ -195,3 +195,13 @@ test('saved history and export refresh old keyword chips without changing the or
   assert.match(a.eval('CFPSearch._export()'), /Key terms: .*1035/);
   assert.deepEqual(a.saved().stuckQs[0], record);
 });
+
+test('saved typed searches list what was typed: a phrase once, a number as its digit', async () => {
+  const a = await open(); a.$('#csBar').click();
+  await type(a, 'holding period return'); await wait(1250);
+  await type(a, '5 year rule'); a.$('#csClose').click();
+  const rows = a.saved().stuckQs.map((q) => [q.text, q.terms]);
+  assert.deepEqual(rows.find((r) => r[0] === 'holding period return')[1], ['holding period return']);
+  assert.deepEqual(rows.find((r) => r[0] === '5 year rule')[1], ['5', 'year', 'rule']);
+  assert.deepEqual(a.errors, []);
+});
