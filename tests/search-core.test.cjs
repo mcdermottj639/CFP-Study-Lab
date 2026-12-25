@@ -53,7 +53,7 @@ test('paste mode: filler and names drop out, key CFP terms stay, ranking finds t
 Which of the following statements regarding a Section 1035 exchange is CORRECT?
 A. The gain is taxed  B. Basis carries over  C. Not allowed  D. None of the above`;
   assert.equal(C.looksPasted(q), true); assert.equal(C.looksPasted('rmd inherited'), false);
-  const kt = C.keyTerms(ix, q).map((k) => k.t);
+  const kt = C.keyTerms(ix, q).flatMap((k) => k.phrase || [k.t]);                    // "1035 exchange" is one chip since Dec 23 2026
   assert.ok(kt.includes('1035') && kt.includes('exchang'), kt);
   ['jim', 'following', 'correct', 'statement', 'which', 'section'].forEach((w) => assert.ok(!kt.includes(C.stem(w)) && !kt.includes(w), w + ' should be dropped: ' + kt));
   const r = C.search(ix, { terms: C.keyTerms(ix, q) }, { paste: true });
@@ -250,8 +250,8 @@ test('asked-for measure: only a phrase the material names, never the question\'s
   assert.equal(ask('What is the conversion value?\nA. $1,000.50\nB. $900\nC. Neither of these'), 'conversion valu', 'pasted answer options change nothing');
   ['What is the price?', 'What is this conversion value called?', 'Which bond has the higher conversion value?', 'What is the memo deadline?', 'How much does she pay?', 'The conversion value is $1,000.'].forEach((q) => assert.equal(ask(q), '', q));
 });
-test('asked-for measure: it keeps a key-term slot and lifts results about it; dropping its chip switches that off', () => {
-  const ix = C.buildIndex(ASK_DOCS), q = 'An analyst follows the rating of a utility that has issued convertible bonds. Each bond can be exchanged for 40 shares, and the stock is at $25, up from $22. What is the conversion value?';
+test('asked-for measure that no title names: it keeps a key-term slot and lifts results about it; dropping its chip switches that off', () => {
+  const ix = C.buildIndex(ASK_DOCS.map((d) => (d.id === 'calc' ? { ...d, title: 'Convertible bond math' } : d))), q = 'An analyst follows the rating of a utility that has issued convertible bonds. Each bond can be exchanged for 40 shares, and the stock is at $25, up from $22. What is the conversion value?';
   const kt = C.keyTerms(ix, q, 10), on = C.search(ix, { terms: kt }, { paste: true });
   assert.ok(kt.some((k) => k.t === 'conversion')); assert.ok(['calc', 'mcq'].includes(on.hits[0].doc.id), 'the worked conversion value leads');
   const plain = C.search(ix, { terms: kt.map((k) => ({ t: k.t, w: k.w })) }, { paste: true });
@@ -264,4 +264,61 @@ test('typed search: a bare digit before a word is an optional number word ("5 ye
   const ix = C.buildIndex([{ id: 'five', title: 'Roth accounts', text: 'The 5-year rule: earnings are tax free only after five years.' }, { id: 'r72', title: 'Rule of 72', text: 'Rule: years to double = 72 / rate. A quick year rule.' }, { id: 'y', title: 'Calendar', text: 'A tax year rule for estates.' }]);
   const r = C.search(ix, '5 year rule'); assert.equal(r.hits[0].doc.id, 'five'); assert.equal(r.hits.length, 3, 'the number sharpens the order and never filters'); assert.equal(r.partial, false);
   assert.ok(r.groups.some((g) => g.word === '5') && !r.groups.some((g) => g.word === 'five'), 'the saved term list keeps what was typed');
+});
+
+// ---- the topic a question names (Jack, Dec 23 2026: "They're looking for debt ratio. Should be the one of the easiest we have") ----
+const TOPIC_DOCS = [
+  { id: 'tdr', type: 'card', title: 'Total debt ratio', text: 'What is the total debt (back-end) ratio and its benchmark? — Total monthly debt payments / monthly gross income; benchmark 36%.' },
+  { id: 'min', type: 'card', title: 'Total debt ratio', text: 'Which payment amount is used in the total debt ratio? — The minimum required payment, not the actual payment.' },
+  { id: 'calc', type: 'calc', title: 'Debt ratios', text: 'Total monthly debt / monthly gross income = total debt ratio.' },
+  { id: 'q1', type: 'mcq', title: 'Total debt ratio', text: 'A lender reviews an application for a car. The total debt ratio is measured against: gross income · net income' },
+  { id: 'price', type: 'calc', title: 'Bond price (semiannual)', text: 'Price = coupons and par discounted at the market yield.' },
+  { id: 'jensen', type: 'card', title: "Jensen's Alpha", text: "What is the formula for Jensen's alpha? — Fund return minus the return its beta called for, using the market risk premium." },
+  { id: 'pe', type: 'card', title: 'P/E and PEG Ratios', text: 'What does the P/E ratio say? — Price per share / earnings per share.' },
+  { id: 'risk', type: 'reader', title: 'LO 6.1.2 · Market risk', text: 'Market risk cannot be diversified away; the market risk premium pays for it. A trip, a week, a lender, an application and a car are story words.' },
+  { id: 'dur', type: 'card', title: 'Duration', text: 'What does duration measure? — How far a bond price moves when rates change, with no market risk premium in it.' },
+  { id: 'iv', type: 'card', title: 'Intrinsic & Time Value', text: 'What is the intrinsic value of a call? — Stock price minus strike price.' },
+  { id: 'geo', type: 'card', title: 'Arithmetic & Geometric Mean', text: 'Which is larger? — The arithmetic mean, unless every return is the same.' },
+  { id: 'rate', type: 'card', title: 'Real (inflation-adjusted) rate', text: 'How do you find it? — (1 + nominal) / (1 + inflation) - 1.' }
+].concat(Array.from({ length: 10 }, (_, i) => ({ id: 'z' + i, type: 'card', title: 'Coverage note ' + i, text: 'Insurance note ' + i + ' — A policy pays the owner. An application goes to a lender or an insurer in a week.' })));
+const STORY = 'Sam just got back from a trip and is reviewing an application his lender sent last week. He earns $7,000 a month gross. The minimum payment on his car is $400. ';
+test('the topic a question names is one chip: it leads the key terms and decides the results, and story words go', () => {
+  const ix = C.buildIndex(TOPIC_DOCS), kt = C.keyTerms(ix, STORY + 'What is his total debt ratio?', 10);
+  assert.equal(kt[0].w, 'total debt ratio'); assert.deepEqual(kt[0].phrase, ['total', 'debt', 'ratio']);
+  const rest = kt.slice(1).map((k) => k.w); assert.ok(rest.length <= 4, rest);
+  ['got', 'trip', 'reviewing', 'lender', 'car', 'week', 'application', 'back', 'last'].forEach((w) => assert.ok(!rest.includes(w), w + ' is a story word: ' + rest));
+  ['month', 'gross'].forEach((w) => assert.ok(rest.includes(w), w + ' belongs with the topic: ' + rest));
+  const r = C.search(ix, { terms: kt }, { paste: true, typeWeight: C.typeWeight('calc') });
+  assert.ok(['tdr', 'min', 'q1'].includes(r.hits[0].doc.id), r.hits.map((h) => h.doc.id)); assert.ok(r.hits.every((h) => h.doc.type !== 'reader' && !/^z/.test(h.doc.id)), 'nothing without the topic');
+  r.hits.forEach((h) => assert.ok(h.n >= 1 && h.n <= kt.length, 'the badge counts chips: ' + h.n + '/' + kt.length));
+});
+test('the topic is found however the question is put', () => {
+  const ix = C.buildIndex(TOPIC_DOCS), topic = (q) => (C.topicOf(ix, STORY + q) || {}).w || '';
+  assert.equal(topic('Calculate his total debt ratio.'), 'total debt ratio');
+  assert.equal(topic('What would his total debt ratio be?'), 'total debt ratio');
+  assert.equal(topic('Which of the following is closest to his total debt ratio?\nA. 21%\nB. 36%'), 'total debt ratio');
+  assert.equal(topic('His total debt ratio is closest to:\nA. 21%\nB. 36%'), 'total debt ratio', 'an unfinished statement in front of the choices');
+  assert.equal(topic('What is his total debt to income ratio, and does it meet the guideline?'), 'total debt to income ratio', 'one word in between');
+  assert.equal(topic('What is his total debt ratio? Is that acceptable?'), 'total debt ratio', 'an earlier question counts when the last one names nothing');
+  assert.equal(topic('What is his back-end ratio?'), 'back-end ratio', 'a card front that brackets another name for its own title');
+  assert.equal(topic('Find the real rate return on the account.'), 'real rate', 'a trailing word the material never uses with the name');
+  assert.equal(topic("What is Jensen's alpha for the fund?"), "Jensen's alpha", 'an owner inside a name stays');
+  assert.equal(topic("What is the stock's P/E ratio?"), 'P/E ratio');
+  assert.equal(topic('What is the geometric mean?'), 'geometric mean', 'mean is a noun here');
+  assert.equal(topic('What is the real rate?'), 'real rate'); assert.equal(topic('What is the inflation-adjusted rate?'), 'inflation-adjusted rate');
+  assert.equal(topic('What is the time value of the option?'), 'time value', 'a title that lists two things names each of them');
+  assert.deepEqual(C.topicOf(ix, STORY + 'What is the price of the bond?').t, ['bond', 'pric'], 'the price of the bond is the bond price');
+  assert.equal(topic("What is the bond's duration?"), 'duration', 'one word is enough when it is a whole title and all that is asked');
+});
+test('no topic, no change: the question must ask for the thing a title names', () => {
+  const ix = C.buildIndex(TOPIC_DOCS), none = (q) => assert.equal(C.topicOf(ix, STORY + q) || null, null, q);
+  none('What is the market risk premium?');                                            // a premium, not market risk
+  none('What is this total debt ratio called?'); none('Which lender should he choose if his total debt ratio is high?');
+  none('How much does he pay?'); none('What is the price?'); none('His total debt ratio worries him.');
+  const q = STORY + 'What is the market risk premium?';
+  assert.ok(C.keyTerms(ix, q, 10).every((k) => !k.phrase), 'word by word, as before');
+});
+test('dropping the topic chip goes back to the other words', () => {
+  const ix = C.buildIndex(TOPIC_DOCS), kt = C.keyTerms(ix, STORY + 'What is his total debt ratio?', 10, { words: true });
+  assert.ok(kt.length > 4 && kt.every((k) => !k.phrase && !k.ask && !['total', 'debt', 'ratio'].includes(k.t)), kt.map((k) => k.w).join(' '));
 });
