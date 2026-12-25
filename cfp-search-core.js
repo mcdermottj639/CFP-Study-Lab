@@ -418,7 +418,7 @@
   // ---- index ----
   // docs: [{id, title, text, ...anything}] — text may be HTML; title is weighted higher.
   function buildIndex(docs) {
-    var df = Object.create(null), edf = Object.create(null), out = [];
+    var df = Object.create(null), edf = Object.create(null), hdf = Object.create(null), out = [];
     docs.forEach(function (d) {
       var tt = tokens(d.title || '', { index: 1 }), bt = tokens((d.title || '') + ' . ' + (d.text || ''), { index: 1 });
       var title = Object.create(null), tf = Object.create(null), pos = Object.create(null);
@@ -433,10 +433,12 @@
         if (d.type === 'card') tokens(plain(d.text).split(' \u2014 ')[0], { index: 1 }).forEach(function (x) { head[x.t] = 1; });
       }
       out.push({ doc: d, title: title, tf: tf, pos: pos, len: bt.length, head: head, headN: Object.keys(head).length });
+      if (d.type !== 'mcq') Object.keys(head).forEach(function (k) { hdf[k] = (hdf[k] || 0) + 1; });
     });
     var vocab = Object.keys(df);
+    // hdf = how many teaching docs name a term in their title or card front.
     // edf = how many TEACHING docs (cards, readers, cheat sheets, formulas — everything but question stems) use a term.
-    return { entries: out, df: df, edf: edf, n: out.length, vocab: vocab, byLen: groupByLen(vocab), names: nameIndex(docs, out) };
+    return { entries: out, df: df, edf: edf, hdf: hdf, n: out.length, vocab: vocab, byLen: groupByLen(vocab), names: nameIndex(docs, out) };
   }
   function groupByLen(v) { var g = Object.create(null); v.forEach(function (w) { (g[w.length] = g[w.length] || []).push(w); }); return g; }
 
@@ -517,7 +519,10 @@
       var d = ix.df[a.t] || 0;
       if (!d) {                                                                              // a word the app never uses
         if (ci.cap[a.w] && !ci.low[a.w]) return false;                                      //   a name → no fuzzy guess
-        var ex = expand(ix, a.t); if (!ex.length) return false; a.fuzzy = ex[0].t;
+        // A pasted question is spelled correctly, so a short unknown word is another word, not a typo
+        // ("player" is not "payer"): guess only a longer form, or one letter off in a word of 7+ letters.
+        var ex = expand(ix, a.t).filter(function (x) { return x.t.lastIndexOf(a.t, 0) === 0 || (a.t.length >= 7 && x.f >= 0.8); });
+        if (!ex.length) return false; a.fuzzy = ex[0].t;
       }
       a.ref = a.fuzzy || a.t;
       a.e = edf[a.ref] || 0;
@@ -539,6 +544,10 @@
     var ask = topic ? [] : askedFor(ix, text), asked = Object.create(null); ask.forEach(function (t) { asked[t] = 1; });
     function byScore(a, b) { return b.score - a.score; }
     var top = list.sort(function (a, b) { return (asked[b.t] || 0) - (asked[a.t] || 0) || byScore(a, b); }).slice(0, max).sort(byScore);
+    // A word that a single card, formula or reader section uses, and no title or card front names, is a story
+    // word ("garage", "cousin"): it loses its chip, and nothing takes its place.
+    var solid = top.filter(function (a) { return a.e > 1 || (ix.hdf && ix.hdf[a.ref]) || a.abbr || /\d/.test(a.t) || asked[a.t]; });
+    if (solid.length >= 3) top = solid;
     ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
     return top.map(function (a) {
       var o = { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 };
