@@ -458,12 +458,14 @@
     if (!open || !close) return;
     let backToReader = false,
       opener,
+      openedAt = null,
       dimmed = [];
     window.openCheatSheet = function (course, mod, fromReader = false) {
       opener = document.activeElement;
       open(course, mod);
       const wrap = $('#cheatWrap');
       backToReader = fromReader;
+      openedAt = fromReader ? null : { state: history.state, href: location.href };
       state.shock = 100;
       state.recall = -1;
       if (!fromReader) state.y = 5.5;
@@ -483,6 +485,7 @@
       const wrap = $('#cheatWrap');
       if (!wrap?.classList.contains('lessonMode')) return close();
       close();
+      openedAt = null;
       dimmed.forEach((n) => (n.inert = false));
       dimmed = [];
       wrap.classList.remove('lessonMode');
@@ -498,6 +501,16 @@
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       wrap.dispatchEvent(new Event('lessonClosed'));
     };
+    // Back closes an open sheet and stays where it was opened. Everything under a sheet is
+    // inert, so letting Back move the app instead left Today on screen with every tap dead.
+    addEventListener('popstate', (e) => {
+      if (!openedAt || !$('#cheatWrap.lessonMode')) return;
+      e.stopImmediatePropagation();
+      try {
+        history.pushState(openedAt.state, '', openedAt.href);
+      } catch (_) {}
+      window.closeCheatSheet();
+    });
     document.addEventListener(
       'keydown',
       (e) => {

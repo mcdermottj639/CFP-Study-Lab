@@ -87,12 +87,12 @@ test('pasted question: key-term chips, saved once to S.stuckQs (no duplicates), 
   const a = await open(); a.$('#csBar').click(); await a.eval('CFPSearch._ready()');
   await type(a, PASTE);
   const chips = a.$$('.cs-key').map((x) => x.textContent);
-  assert.ok(chips.includes('1035') && chips.includes('annuity'), chips);
+  assert.ok(chips[0] === '1035 exchange' && chips.includes('annuity'), chips);
   assert.ok(!chips.some((c) => /^(jim|following|correct|which)$/i.test(c)), chips);
   a.eval('CFPSearch._flush()');
   let s = a.saved(); assert.equal(s.stuckQs.length, 1);
   const q = s.stuckQs[0];
-  assert.equal(q.text, PASTE); assert.equal(q.course, 'FP512'); assert.ok(q.terms.includes('1035')); assert.equal(q.top.length, 3);
+  assert.equal(q.text, PASTE); assert.equal(q.course, 'FP512'); assert.ok(q.terms.includes('1035 exchange')); assert.equal(q.top.length, 3);
   // dropping a chip re-ranks but keeps one saved entry; same paste again = same entry
   a.$('.cs-key').click(); a.eval('CFPSearch._flush()');
   await type(a, PASTE + ' '); a.eval('CFPSearch._flush()');
@@ -190,7 +190,7 @@ test('saved history and export refresh old keyword chips without changing the or
   const a = await open('index.html', JSON.stringify({ stuckQs: [record] }), '#saved-questions');
   await a.eval('CFPSearch._ready()');
   const terms = a.$$('.cs-sqk span').map(el => el.textContent);
-  assert.ok(terms.includes('1035'));
+  assert.ok(terms.includes('1035 exchange'));
   assert.ok(!terms.includes('george') && !terms.includes('recently'));
   assert.match(a.eval('CFPSearch._export()'), /Key terms: .*1035/);
   assert.deepEqual(a.saved().stuckQs[0], record);
@@ -204,4 +204,19 @@ test('saved typed searches list what was typed: a phrase once, a number as its d
   assert.deepEqual(rows.find((r) => r[0] === 'holding period return')[1], ['holding period return']);
   assert.deepEqual(rows.find((r) => r[0] === '5 year rule')[1], ['5', 'year', 'rule']);
   assert.deepEqual(a.errors, []);
+});
+
+test('a pasted story searches for what it asks: one topic chip first, the badge counts the chips on screen, dropping the chip searches the other words', async () => {
+  const a = await open(); a.$('#csBar').click(); await a.eval('CFPSearch._ready()');
+  const q = 'Terrence just got back from a ski trip with his brother and is reviewing an application his lender mailed him last week. He earns $7,200 a month before taxes. His rent is $1,500, his car payment is $380, and the minimums on two credit cards come to $140. What is his total debt ratio?';
+  await type(a, q);
+  const chips = () => a.$$('.cs-key').map((x) => x.textContent), badge = () => a.$('.cs-row .cs-cov').textContent.split('/').map(Number);
+  assert.equal(chips()[0], 'total debt ratio'); assert.ok(chips().length <= 5, chips());
+  assert.match(a.$('.cs-row .cs-ti').textContent, /debt ratio/i);
+  assert.equal(badge()[1], chips().length); assert.ok(badge()[0] >= 1 && badge()[0] <= badge()[1]);
+  a.$('.cs-key').click();
+  assert.ok(a.$('.cs-key').classList.contains('off')); assert.ok(chips().length > 5, 'the other words come back');
+  assert.equal(badge()[1], chips().length - 1, 'a dropped chip is not counted');
+  a.$('.cs-key').click();
+  assert.equal(chips()[0], 'total debt ratio'); assert.ok(chips().length <= 5 && !a.$('.cs-key.off'));
 });

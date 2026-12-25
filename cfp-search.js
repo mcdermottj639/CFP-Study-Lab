@@ -245,7 +245,9 @@
     ensureIndex();
     var res;
     if (st.paste) {
-      var kt = C.keyTerms(ix, q, 10);
+      var kt = C.keyTerms(ix, q, 10), lead = kt.filter(function (k) { return k.phrase; })[0];
+      // The topic the question names is one chip and it is the search. Dropping it searches the question's other words.
+      if (lead && st.off[lead.t]) kt = [lead].concat(C.keyTerms(ix, q, 10, { words: true }));
       st.terms = kt;
       var use = kt.filter(function (k) { return !st.off[k.t]; });
       st.kind = C.pasteKind(q);
@@ -308,7 +310,7 @@
     var d = x.doc, terms = Object.keys(x.hits).map(function (k) { return x.hits[k]; });
     var sn = C.snippet(d.type === 'mcq' ? mcqPlain(d) : d.text, terms, 200);
     var loc = d.type === 'reader' ? d.course + ' › ' + esc(d.tabLabel) : d.course;
-    var cov = st.paste && st.terms ? '<span class="cs-cov" title="Key terms found">' + x.n + '/' + st.terms.filter(function (k) { return !st.off[k.t]; }).length + '</span>' : '';
+    var cov = st.paste && st.terms ? '<span class="cs-cov" title="Key terms on screen found here">' + x.n + '/' + st.terms.filter(function (k) { return !st.off[k.t]; }).length + '</span>' : '';
     return '<button class="cs-row" data-id="' + esc(d.id) + '">' +
       '<div class="cs-loc"><span class="cs-ty">' + TYPES[d.type].ic + ' ' + TYPES[d.type].label + '</span> · ' + loc + cov + '</div>' +
       '<div class="cs-ti">' + mark(esc(d.title), terms) + '</div>' +

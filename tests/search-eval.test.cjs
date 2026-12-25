@@ -7,7 +7,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 40, top3: 44, top5: 47, mrr: 0.851, keyTerms: 92 }; // Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83)
+const FLOOR = { top1: 42, top3: 47, top5: 49, mrr: 0.897, keyTerms: 105 }; // Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
 const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
 class Local extends ResourceLoader {
@@ -34,7 +35,7 @@ async function score() {
   const out = { n: cases.length, docs: docs.length, top1: 0, top3: 0, top5: 0, mrr: 0, keyTerms: 0, keyTermChecks: 0, rows: [] };
   for (const c of cases) {
     const re = new RegExp(c.want, 'i'), hit = (d) => (!c.type || d.type === c.type) && re.test(d.title + ' ' + C.plain(d.text));
-    const terms = C.keyTerms(ix, c.q, 10), ts = terms.map((x) => x.t), notes = [];
+    const terms = C.keyTerms(ix, c.q, 10), ts = terms.flatMap((x) => x.phrase || [x.t]), notes = [];
     if (!docs.some(hit)) notes.push('NO TARGET IN THE APP');
     const r = C.search(ix, { terms }, { paste: true, typeWeight: C.typeWeight(C.pasteKind(c.q)) });
     const rank = r.hits.findIndex((h) => hit(h.doc)) + 1;
@@ -54,6 +55,19 @@ async function score() {
     out.typed.rows.push({ id: c.id, rank: rank || null, notes: (docs.some(hit) ? '' : 'NO TARGET IN THE APP') + (r.partial ? ' partial' : '') });
   }
   out.typed.mrr = Math.round(out.typed.mrr / (typed.length || 1) * 1000) / 1000;
+  // Questions that name what they ask for: the right topic first, its chip in front, and no story word among the chips.
+  const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')), toks = (t, o) => C.tokens(t, o).map((x) => x.t);
+  for (const set of ['asks', 'asksFresh']) {
+    const o = out[set] = { n: file[set].length, first: 0, clean: 0, lead: 0, rows: [] };
+    for (const c of file[set]) {
+      const re = new RegExp(c.want, 'i'), hit = (d) => re.test(d.title + ' ' + C.plain(d.text)), kt = C.keyTerms(ix, c.q, 10);
+      const r = C.search(ix, { terms: kt }, { paste: true, typeWeight: C.typeWeight(C.pasteKind(c.q)) }), rank = r.hits.findIndex((h) => hit(h.doc)) + 1;
+      const ok = new Set(toks(c.ok + ' ' + c.ask, { index: 1, keepNumbers: 1 }).concat(toks(c.ask))), story = kt.filter((k) => !(k.phrase || [k.t]).every((t) => ok.has(t))).map((k) => k.w);
+      const lead = toks(kt[0].w).join(' ') === toks(c.ask).join(' ');
+      if (rank === 1) o.first++; if (!story.length) o.clean++; if (lead) o.lead++;
+      o.rows.push({ id: c.id, rank: rank || null, terms: kt.map((k) => k.w).join(', '), notes: (docs.some(hit) ? '' : 'NO TARGET IN THE APP') + (story.length ? ' story words: ' + story.join(', ') : '') + (lead ? '' : ' other chip first') });
+    }
+  }
   return out;
 }
 
@@ -61,6 +75,7 @@ if (process.argv.includes('--score')) {
   score().then((s) => {
     s.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + '\t' + r.terms + (r.notes ? '\t!! ' + r.notes : '')));
     s.typed.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + (r.notes ? '\t!! ' + r.notes : '')));
+    ['asks', 'asksFresh'].forEach((k) => { s[k].rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + '\t' + r.terms + (r.notes ? '\t!! ' + r.notes : ''))); console.log('SEARCH-EVAL-' + k.toUpperCase() + ' ' + JSON.stringify({ n: s[k].n, first: s[k].first, clean: s[k].clean, lead: s[k].lead, floor: AFLOOR[k] })); });
     console.log('SEARCH-EVAL-TYPED ' + JSON.stringify({ n: s.typed.n, top1: s.typed.top1, top3: s.typed.top3, mrr: s.typed.mrr, floor: TFLOOR }));
     console.log('SEARCH-EVAL ' + JSON.stringify({ n: s.n, docs: s.docs, top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms + '/' + s.keyTermChecks, floor: FLOOR }));
   });
@@ -76,9 +91,17 @@ if (process.argv.includes('--score')) {
     assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
     ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
   });
+  test('a story question that names its measure: right topic first, its chip leads, no story word stays', async () => {
+    const s = await score();
+    ['asks', 'asksFresh'].forEach((k) => {
+      assert.deepEqual(s[k].rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
+      ['first', 'clean', 'lead'].forEach((f) => assert.ok(s[k][f] >= AFLOOR[k][f], k + ' ' + f + ' fell below ' + AFLOOR[k][f] + ': ' + JSON.stringify(s[k].rows.filter((r) => r.rank !== 1 || r.notes))));
+    });
+  });
   test('the yardstick holds no copied question text: none of its cases is in the question bank', async () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')).cases.forEach((c) => {
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8'));
+    file.cases.concat(file.asks, file.asksFresh).forEach((c) => {
       assert.ok(!html.includes(c.q.slice(0, 60)), c.id + ' repeats a question already in the app');
     });
   });

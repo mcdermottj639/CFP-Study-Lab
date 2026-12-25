@@ -27,6 +27,14 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | night 8 (Dec 20): 47 cases (new baseline; old and new code score the same on pasted) | 39 | 42 | 45 | 0.877 | 83/107 |
 | Dec 23 extra round: old code, 50 cases (new baseline) | 39 | 42 | 46 | 0.830 | 90/117 |
 | Dec 23 extra round: the measure the question asks for | 40 | 44 | 47 | 0.851 | 92/117 |
+| Dec 23 evening: the topic a question names is the search | 42 | 47 | 49 | 0.897 | 105/117 |
+
+Story questions that name their measure (new Dec 23; pass = right topic first / no story word among the key terms):
+| Build | Tuned on (10) | Fresh, first ten, scored once | Fresh, second ten, scored once |
+|---|---|---|---|
+| v2.123.0 | 8 / 0 | 8 / 0 | 7 / 0 |
+| Dec 23 evening | 10 / 10 | 8 / 6 | 10 / 5 |
+| after the general fixes those two runs led to (no longer fresh) | 10 / 10 | 10 / 9 | 10 / 10 |
 
 Typed short searches (18 cases Dec 17, 21 Dec 19, 24 since Dec 20; pass = top 3):
 | Build | Top 1 | Top 3 | MRR |
@@ -40,7 +48,7 @@ Typed short searches (18 cases Dec 17, 21 Dec 19, 24 since Dec 20; pass = top 3)
 | Dec 23 extra round: a typed digit is an optional number word | 21 | 24 | 0.931 |
 
 ## Best build so far
-Code: Dec 23 extra round = night 8 + the measure a pasted question asks for (gets a key-term slot and lifts results about it) + typed digits as optional number words + a cleaner saved term list, on `lab/search` only; NOT in main (main = v2.122.0 = night 3 code). Pasted, 50 cases: top 1 40, top 3 44, top 5 47/50, MRR 0.851, key terms 92/117 (the 47 older cases: 39/43/46, 0.882, 85/107). Typed, 24 cases: top 1 21, top 3 24/24, MRR 0.931.
+Code: Dec 23 evening = v2.123.0 (main) + the topic a pasted question names is the search, on `lab/search` only, draft pull request open. Pasted, 50 cases: top 1 42, top 3 47, top 5 49/50, MRR 0.897, key terms 105/117. Typed, 24 cases: top 1 21, top 3 24/24, MRR 0.931. Story questions that name their measure: 10/10 tuned on, 20/20 right first and 19/20 without a story word on the two later sets.
 
 ## Backlog (highest value first)
 1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best).
@@ -62,9 +70,21 @@ Code: Dec 23 extra round = night 8 + the measure a pasted question asks for (get
 15. Client names outside the `FIRST` list still take a slot when a case study uses them (Yusuf, Lena). Try a rule instead of a longer list: a word capitalized mid-sentence in the paste and never lower-case in the material is a name.
 
 ## Waiting on Jack (optional)
+- Say yes to the Dec 23 evening change (one topic chip for a pasted question). It is in a draft pull request.
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 23 2026, evening: a pasted question searches for what it asks (kept, waits for Jack)
+- Jack, 5:54 PM, about a story that ends "What is his total debt ratio?": "This should be so simple. They're looking for debt ratio. Should be the one of the easiest we have." v2.123.0 put the right result first, but 7 of its 10 key terms were story words and the top card read 4/10.
+- Merged main b4efda2 (v2.123.0) first: clean, same tree. Before: pasted 40/44/47, MRR 0.851, key terms 92/117; typed 21/24, 0.931.
+- Change: titles, headings, card topics and formula names are now a list of names (a title that lists several things names each; brackets hold another name; a card front "What is the X?" names X). When the question sentence asks for one of them, that name is one chip, it leads, and the results are the ones a typed search for it gives. At most four other words stay, and only words that two of the first five cards, formulas or reader sections about it use within ten words of it. The other key terms only settle the order inside the topic. The badge counts chips. Dropping the topic chip brings the old word-by-word search back.
+- Measured, not kept: treating any name MENTIONED in the question sentence as the search (top1 42 -> 35, top5 49 -> 47: "which part of Medicare ..." is not a question about Medicare). Names that only a card front contains somewhere (whole bank: more misses on "net loss", "taxable gain", "ending values").
+- Settings swept: weight of the other key terms 0.5 / 1 / 1.5 / 2 / 3 (1 kept), lift for an entry with exactly this title 1 to 1.6 (1.25 kept).
+- One case slipped: `fp513-ddm` 1st -> 2nd (intrinsic value: an option question now sits above the stock one). Up: `fp511-debt-ratio` 14th -> 1st, `fp511-future-value` 12th -> 1st, `fp512-acv-roof` 4th -> 1st, `fp513-conversion-value` 3rd -> 2nd.
+- Wider check, nothing committed: each of the app's 313 own long questions pasted, first other entry with the same topic title. top1 52 -> 64, top3 154 -> 161, top5 193 -> 193.
+- New yardstick sets `asks` (10, tuned on) and `asksFresh` (20). Fresh scores were taken once each, before any fix: first ten 8 right first and 6 without a story word, second ten 10 and 5. The misses had general causes (bracketed names, "mean" read as a verb, names that hold "of", a few everyday words), fixed after scoring.
+- Still open: "At what price will he get a margin call?" and other questions that never ask for a thing by name keep the word-by-word search, story words included.
+- Tests after: see the pull request. Browser check at 320, 390, 466 and 960 wide: no sideways scroll, no page errors. Picture: `lab/search-topic-before-after.png`.
 ### Dec 23 2026 — EXTRA ROUND (manual, not counted as a night): the measure a question asks for (kept)
 - Run 5:21-5:35 PM ET (Jack approved one extra round for Dec 23). Reviewed main `45ed791` (v2.122.0, unchanged since night 5), lab base `dbc71c3`, merge: already up to date. Draft PR #23 into `lab/search` left untouched. HQ notes read first: 2026-12-21 ANSWERED; 2026-12-18 (try the requested operation in the final question) ANSWERED by this entry. Tests before: 98/98; pasted 47: 39/42/45, MRR 0.877, key terms 83/107; typed 24: 20/24, 0.910.
 - FINISHED. A. In a paste, the phrase after "what is the ...", "calculate the ...", "what ... does it", or in "what does ... mean" is read as the measure, if one title, card front or practice question's own ask names it (one shorthand such as HPR is enough, one plain word is not, and a phrase that over 2% of the material names is ignored). Its words always get a key-term slot, and results about that measure are lifted up to 3x. Dropping its chip switches the lift off. Dec 18 boosted every word of the question sentence and lost cases; this uses only the named measure.
