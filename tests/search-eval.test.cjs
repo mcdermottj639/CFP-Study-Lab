@@ -7,7 +7,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 42, top3: 47, top5: 49, mrr: 0.897, keyTerms: 105 }; // Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const FLOOR = { top1: 43, top3: 48, top5: 52, mrr: 0.874, keyTerms: 121 }; // Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
 const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
 const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
@@ -83,7 +83,7 @@ if (process.argv.includes('--score')) {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 50, 'cases are only ever added');
+    assert.ok(s.n >= 53, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));
