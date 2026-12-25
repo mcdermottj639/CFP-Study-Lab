@@ -97,7 +97,8 @@
     ['aotc', 'american opportunity tax credit'], ['ear', 'effective annual rate'], ['hpr', 'holding period return'],
     ['oid', 'original issue discount'], ['noi', 'net operating income'], ['ips', 'investment policy statement'],
     ['taa', 'tactical asset allocation'], ['roe', 'return on equity'], ['eps', 'earnings per share'],
-    ['dca', 'dollar cost averaging'], ['drip', 'dividend reinvestment plan']
+    ['dca', 'dollar cost averaging'], ['drip', 'dividend reinvestment plan'],
+    ['pe', 'price to earnings'], ['pe', 'price earnings'], ['caprate', 'capitalization rate'], ['caprate', 'cap rate']
   ];
   var ALIAS = { copayment: 'copay', copayments: 'copay', copays: 'copay', ltci: 'ltc', nso: 'nqso', gst: 'gstt', roth: 'roth', '401k': '401k', mmf: 'mmf', sepira: 'sep' };
 
@@ -139,6 +140,7 @@
       .replace(/[’']s\b/g, '')
       .replace(/\b([2-9]|10)-(?=[a-z])/g, function (_, n) { return NUMW[n] + ' '; })
       .replace(/ad\s*&\s*d/g, 'ad&d')
+      .replace(/\bp\/(e|s|b|cf|fcf)\b/g, 'p$1')
       .replace(/[^a-z0-9&%$.]+/g, ' ')
       .replace(/(\d)\.(\d)/g, '$1_$2')
       .replace(/\./g, ' ').replace(/_/g, '.');
@@ -167,7 +169,7 @@
         if (ok) hit = p;
       }
       if (hit) {
-        out.push({ t: hit.abbr, w: ws.slice(i, i + hit.toks.length).join(' '), abbr: 1 });
+        out.push({ t: hit.abbr, w: ws.slice(i, i + hit.toks.length).join(' '), abbr: 1, i: i, n: hit.toks.length });
         // Indexed text keeps the phrase's own words too, so "qualified longevity annuity" (no "contract")
         // still finds a card that spells out "Qualified Longevity Annuity Contract (QLAC)".
         if (opts.index) for (var q = 0; q < hit.toks.length; q++) if (!STOP[ws[i + q]] && !STOP[hit.toks[q]]) out.push({ t: hit.toks[q], w: ws[i + q] });
@@ -183,7 +185,7 @@
       if (opts.paste && (FILLER[ws[i]] || FILLER[t]) && !(KEEPNEXT[ws[i]] && KEEPNEXT[ws[i]][st[i + 1]])) continue;
       if (!/[a-z]/.test(t) && !opts.keepNumbers && !/^(401|403|457|529|1031|1035|2503|72|79|83|121|179|1244|6166|6013)$/.test(t)) continue;
       if (t.length < 2 && !ABBR_SET[t]) continue;
-      out.push({ t: t, w: ws[i] });
+      out.push({ t: t, w: ws[i], i: i, n: 1 });
     }
     return out;
   }
@@ -237,6 +239,182 @@
   }
   function holdsAll(head, run) { for (var i = 0; i < run.length; i++) if (!head[run[i]]) return false; return true; }
 
+  // ---- the topic a question names (search lab, Dec 23 2026, evening) ----
+  // Jack, about a story that ends "What is his total debt ratio?": "They're looking for debt ratio. Should be the one of
+  // the easiest we have." The material names things in its titles, headings, card topics and formula names. When the
+  // question sentence asks for one of those names, that name is the search: it leads the key terms as one chip, decides
+  // the results, and another word stays only when the results for that name use it too. No name found: nothing changes.
+  var PREP = toSet('of for on in at from by with per about against between within');
+  // A title that lists several things names each of them: "Intrinsic & Time Value" → intrinsic value, time value;
+  // "conversion value & premium" → conversion premium. Brackets hold another name: "real (inflation-adjusted) rate".
+  function namesIn(title) {
+    var out = [];
+    function add(s, list) { var t = tokens(s).map(function (x) { return x.t; }); t.list = list; if (t.length && t.length <= 6) out.push(t); }
+    plain(title).replace(/\s+EXAM$/, '').replace(/^Calc:\s*/, '').split(/\s+[\u00b7\u2022\u2014\u2013|-]\s+|[:;,]\s+/).forEach(function (part) {
+      part = part.replace(/^M\d+\s+/, '');
+      if (/^(?:LO\s*\d|Cheat sheet|Decision \d|TVM$)/i.test(part)) return;
+      var b = /^(.*?)\s*\(([^)]+)\)\s*(.*)$/.exec(part);
+      (b ? [b[1] + ' ' + b[3], b[2] + ' ' + b[3]] : [part]).forEach(function (f) {
+        var c = f.split(/\s+(?:&|and|or|vs\.?|versus)\s+/i);
+        add(f, c.length > 1); if (c.length < 2) return;
+        var first = c[0].replace(/-/g, ' ').trim().split(/\s+/), last = c[c.length - 1].replace(/-/g, ' ').trim().split(/\s+/);
+        c.forEach(function (x, i) {
+          add(x);
+          if (last.length > 1 && i < c.length - 1) add(x + ' ' + last[last.length - 1]);
+          if (first.length > 1 && i) add(first.slice(0, -1).join(' ') + ' ' + x);
+        });
+      });
+    });
+    return out;
+  }
+  function ends(w) { return ASKEND[w] && w !== 'mean'; }                            // "the geometric mean" is a thing, not a verb
+  // Runs of words with no verb, preposition or punctuation mark between them; tokens keep their place in the sentence.
+  function phraseRuns(text) {
+    var runs = [];
+    plain(text).split(/[,;:?!]|\.(?=\s|$)/).forEach(function (seg) {
+      var ws = words(seg), run = [], from = 0, prep = '';
+      tokens(seg).forEach(function (x) {
+        var cut = '';
+        for (var k = from; k < x.i; k++) if (ends(ws[k]) || PREP[ws[k]] || ws[k] === 'and' || ws[k] === 'or') cut = ws[k];
+        if (cut && run.length) { runs.push({ toks: run, prep: prep, seg: seg, ws: ws }); run = []; }
+        if (cut || !run.length) prep = cut;
+        run.push(x); from = x.i + x.n;
+      });
+      if (run.length) runs.push({ toks: run, prep: prep, seg: seg, ws: ws });
+    });
+    return runs;
+  }
+  function nameIndex(docs, entries) {
+    var N = Object.create(null);
+    docs.forEach(function (d, di) {
+      var seen = Object.create(null), own = entries[di].named = Object.create(null);
+      function mark(t, k) { var key = t.join(' '); if (seen[k + key]) return; seen[k + key] = 1; var n = N[key] = N[key] || { w: 0, t: 0, f: 0 }; n[k]++; }
+      function inside(t, k) {
+        for (var i = 0; i < t.length; i++) for (var n = 1; n <= 4 && i + n <= t.length; n++) if (n > 1 || ABBR_SET[t[i]]) mark(t.slice(i, i + n), k);
+      }
+      namesIn(d.title || '').forEach(function (t, i) { if (t.length > 1 || i === 0) { mark(t, 'w'); own[t.join(' ')] = 1; } if (!t.list) inside(t, 't'); });
+      if (d.type === 'card') plain(d.text).split(' \u2014 ')[0].split(/[?.]\s/).slice(0, 1).forEach(function (front) {
+        // "What is the conversion ratio formula?" is the card about the conversion ratio.
+        var ask = runsOf(wanted(front.replace(/\([^)]*\)/g, ' ') + '?')), one = (ask[0] || []).filter(function (t) { return !TAIL[t]; });
+        if (/^\s*what (?:is|are)\b/i.test(front) && one.length > 1 && one.length < 5) { mark(one, 'w'); mark(one, 't'); own[one.join(' ')] = 1; }
+        // "What is the total debt (back-end) ratio" on the card Total debt ratio: back-end ratio is another name for it.
+        var b = /^(.*?)\(([^)]+)\)(.*)$/.exec(front), T = tokens(d.title || '').map(function (x) { return x.t; });
+        function runsOf(f) { return phraseRuns(f).map(function (r) { return r.toks.map(function (x) { return x.t; }); }); }
+        (b ? [b[1] + b[3], b[2] + b[3]] : [front]).forEach(function (f) { runsOf(f).forEach(function (r) { inside(r, 'f'); }); });
+        if (b && T.length > 1 && runsOf(b[1] + b[3]).some(function (r) { return T.every(function (t) { return r.indexOf(t) >= 0; }); })) {
+          var other = runsOf(b[2] + b[3])[0] || []; if (other.length > 1) { mark(other, 'w'); mark(other, 't'); own[other.join(' ')] = 1; }
+        }
+      });
+    });
+    return N;
+  }
+  // The sentences that ask something, last one first: a question mark, "Calculate ...", or an unfinished statement in
+  // front of the answer choices ("Her total debt ratio is closest to:").
+  function askParts(text) {
+    var stemText = String(text == null ? '' : text).split(/\n\s*(?:\(?a[.)])\s/i)[0];
+    var all = plain(stemText).replace(/\b(Mr|Mrs|Ms|Dr|St|vs|Inc|Co|U\.S)\./g, '$1').match(/[^.!?]*(?:\.\d[^.!?]*)*[.!?]?/g) || [], out = [];
+    all = all.filter(function (x) { return /[a-z]/i.test(x); });
+    for (var i = all.length - 1; i >= 0; i--) {
+      var x = all[i].replace(/\([^)]*\)/g, ' '), open = i === all.length - 1 && !/\?\s*$/.test(x) &&
+        /^(.+?)\s+(?:is|are|was|were|will be|would be|equals?)(?:\s+(?:closest|nearest|equal) to|\s+(?:approximately|about|most nearly))?\s*[:.]?\s*$/i.exec(x);
+      if (/\b(?:called|known as|termed|named)\b/i.test(x)) continue;
+      if (open) out.push({ np: open[1] });
+      else if (/\?\s*$/.test(x) || /^\s*(?:calculate|compute|determine|find|estimate)\b/i.test(x)) out.push({ np: wanted(x), using: (/^\s*(?:using|under|applying|according to|based on|by)\s+([^,]+),/i.exec(x) || [])[1] });
+    }
+    return out;
+  }
+  // The part of a question that says what it wants: "what is the ...", "calculate ...", "closest to ...", "what would ... be".
+  var GIVEN = toSet('with at by from per against within');                             // what follows is a given, not the ask
+  function wanted(s) {
+    var m = /\bwhat (?:does|do|did)\s+(.+?)\s+(?:mean|measure|represent)s?\b/i.exec(s) ||
+      /\bwhat\s+(?:would|will|should|could|might|must)\s+(.+?)\s+be\b/i.exec(s) ||
+      /\b(?:closest to|nearest to|equal to|about|regarding|concerning|measured by)\s+(.+)$/i.exec(s) ||
+      /\b(?:what(?:[’']s|\s+(?:is|are|was|were|will be|would be))|how (?:much|large|big|high|low|long|great|many \w+) (?:is|are|was|were)|which of (?:the following|these) (?:is|are|represents?|equals?)|calculate|compute|determine|find|estimate)\s+(.+)$/i.exec(s) ||
+      /\bwhat\s+((?!(?:is|are|was|were|will|would|does|do|did|should|could|might|must)\b).+)$/i.exec(s);
+    if (!m) return '';
+    var ws = m[1].split(/\s+/), out = [];
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i].toLowerCase().replace(/[^a-z]/g, '');
+      if (ends(w) || GIVEN[w]) break;
+      out.push(ws[i]); if (/[,;:?!.]$/.test(ws[i]) && !/^\d/.test(ws[i])) break;
+    }
+    return out.join(' ');
+  }
+  // How many teaching entries use these words side by side.
+  function usedTogether(ix, t) {
+    var c = 0;
+    ix.entries.forEach(function (e) {
+      if (e.doc.type === 'mcq' || !holdsAll(e.tf, t)) return;
+      if (e.pos[t[0]].some(function (p) { for (var i = 1; i < t.length; i++) if (e.pos[t[i]].indexOf(p + i) < 0) return false; return true; })) c++;
+    });
+    return c;
+  }
+  var TAIL = toSet('formula calculation amount percentage percent figure number today now');
+  function topicOf(ix, text) {
+    var parts = askParts(text), most = Math.max(3, ix.n * 0.02), best;
+    function size(x) { return x.abbr ? x.w.split(' ').filter(function (w) { return !STOP[w]; }).length : ABBR_SET[x.t] ? 2 : 1; }
+    function consider(toks, plus, run) {
+      var t = toks.map(function (x) { return x.t; }), n = ix.names[t.join(' ')], known = t.length === 1 && ABBR_SET[t[0]] && ix.edf[t[0]];
+      if (!known && !(n && (n.w || n.t))) return;                                           // a card that only asks about it is not a title
+      n = n || { w: 0, t: 0, f: 0 };
+      var len = toks.reduce(function (a, x) { return a + size(x); }, 0);
+      if (len < 2 && !(n.w && plus >= 1 && run.toks.length === 1)) return;          // one plain word: only when it is all the question asks for
+      if (n.t > most) return;                                                       // names too much to say anything
+      var sc = len + plus + (n.w ? 0.5 : n.t ? 0.2 : -1);                             // a name from a title beats a longer one only a card asks about
+      if (!best || sc > best.sc) best = { sc: sc, t: t, toks: toks, run: run };
+    }
+    // A name counts only when it holds the noun the phrase ends on: "market risk premium" is a premium, not market risk.
+    function endings(T) {
+      var end = T.length, out = [];
+      while (end > 1 && TAIL[T[end - 1].w]) end--;
+      for (var i = Math.max(0, end - 5); i < end; i++) out.push(T.slice(i, end));
+      return out;                                                                   // longest first
+    }
+    function windows(r, plus) {
+      endings(r.toks).forEach(function (win) {
+        if (win.length < 5) consider(win, plus, r);
+        for (var g = 1; g < win.length - 1; g++) consider(win.slice(0, g).concat(win.slice(g + 1)), plus - 0.6, r);   // total debt (to income) ratio
+      });
+    }
+    // "coefficient of determination", "rule of 72": the name itself holds the preposition
+    function across(runs, plus) { if (runs[1] && /^(?:of|to|on|in|for)$/.test(runs[1].prep)) consider(runs[0].toks.concat(runs[1].toks), plus, { toks: runs[0].toks.concat(runs[1].toks), seg: runs[0].seg, ws: runs[0].ws }); }
+    for (var q = 0; q < parts.length && !best; q++) {
+      var runs = phraseRuns(parts[q].np), first = runs[0];
+      if (first) {
+        windows(first, 1);
+        // "the price of the bond" is the bond price
+        if (!best && runs[1] && runs[1].prep === 'of') for (var k = 1; k <= 2 && k <= runs[1].toks.length; k++) consider(runs[1].toks.slice(-k).concat(first.toks), 0.7, first);
+        runs.slice(1).forEach(function (r) { windows(r, 0.5); });
+        across(runs, 1);
+        // "the bond's duration": one word can be the whole ask once its owner is set aside
+        var owned = !best && /^(?:(?! (?:of|for|on|in|to) ).)*(?:[’']s|s[’']) (.+)$/i.exec(parts[q].np);
+        if (owned) phraseRuns(owned[1]).slice(0, 1).forEach(function (r) { windows(r, 1); });
+        // "geometric mean return": when the material hardly uses the whole phrase, the title at its front will do. It does
+        // use "market risk premium", so that is not cut down to market risk.
+        if (!best && first.toks.length > 2 && usedTogether(ix, first.toks.map(function (x) { return x.t; })) < 3) {
+          windows({ toks: first.toks.slice(0, -1), seg: first.seg, ws: first.ws }, 0.2);
+          if (best && !ix.names[best.t.join(' ')].w) best = null;
+        }
+        // "Using the CML, what is the expected return": the method named up front is the topic.
+        if (!best && parts[q].using) phraseRuns(parts[q].using).slice(0, 1).forEach(function (r) { windows(r, 0.4); across(phraseRuns(parts[q].using), 0.4); });
+        // Not a title anywhere, but words the cards and readers use together again and again ("present value").
+        if (!best) endings(first.toks).forEach(function (win) {
+          if (best || win.length < 2 || win.length > 4) return;
+          var t = win.map(function (x) { return x.t; }), c = usedTogether(ix, t);
+          if (c >= 10 && c <= ix.n * 0.05) best = { sc: 0, t: t, toks: win, run: first };
+        });
+      }
+    }
+    return best && { t: best.t, w: label(best) };
+  }
+  // The topic as the person typed it: "Jensen's alpha", "after-tax return", "debt to income ratio".
+  function label(b) {
+    var at = b.toks.map(function (x) { return x.i; }), from = Math.min.apply(null, at), to = 0;
+    b.toks.forEach(function (x) { to = Math.max(to, x.i + x.n); });
+    var ws = b.run.ws.slice(from, to), re = new RegExp('(?:[A-Za-z]+-)*' + ws.map(function (w) { return w.replace(/[^a-z0-9]/g, '\\$&').replace(/^p(?=(?:e|s|b|cf|fcf)$)/, 'p\\/?'); }).join("(?:[’']s)?[^A-Za-z0-9]+") + '\\b', 'i'), m = re.exec(b.run.seg);
+    return m ? m[0] : ws.join(' ');
+  }
+
   // ---- index ----
   // docs: [{id, title, text, ...anything}] — text may be HTML; title is weighted higher.
   function buildIndex(docs) {
@@ -258,7 +436,7 @@
     });
     var vocab = Object.keys(df);
     // edf = how many TEACHING docs (cards, readers, cheat sheets, formulas — everything but question stems) use a term.
-    return { entries: out, df: df, edf: edf, n: out.length, vocab: vocab, byLen: groupByLen(vocab) };
+    return { entries: out, df: df, edf: edf, n: out.length, vocab: vocab, byLen: groupByLen(vocab), names: nameIndex(docs, out) };
   }
   function groupByLen(v) { var g = Object.create(null); v.forEach(function (w) { (g[w.length] = g[w.length] || []).push(w); }); return g; }
 
@@ -323,8 +501,11 @@
     }
     return { cap: cap, low: low };
   }
-  function keyTerms(ix, text, max) {
+  // opts.words: only single words, without the topic the question names (its chip was dropped).
+  function keyTerms(ix, text, max, opts) {
     max = max || 10;
+    var topic = topicOf(ix, text), inTopic = Object.create(null);
+    if (topic) topic.t.concat(tokens(topic.w, { index: 1 }).map(function (x) { return x.t; })).forEach(function (t) { inTopic[t] = 1; });
     var toks = tokens(text, { paste: true }), agg = Object.create(null), order = [], ci = capInfo(text);
     var edf = ix.edf || ix.df, satN = Math.log(1 + 12);
     toks.forEach(function (x) {
@@ -350,8 +531,12 @@
       a.imp = idf(ix, a.ref) * sat * (a.fuzzy ? 0.7 : 1) * (a.abbr ? 1.6 : 1);
       a.score = a.imp * (1 + 0.5 * Math.log(a.n));
     });
+    if (topic) {
+      list = list.filter(function (a) { return !inTopic[a.t]; });
+      if (!opts || !opts.words) return [{ t: topic.t.join(' '), w: topic.w, phrase: topic.t }].concat(alongside(ix, topic, list, pasteKind(text)));
+    }
     // The words of the measure the question asks for always get a slot, and carry the whole phrase to search().
-    var ask = askedFor(ix, text), asked = Object.create(null); ask.forEach(function (t) { asked[t] = 1; });
+    var ask = topic ? [] : askedFor(ix, text), asked = Object.create(null); ask.forEach(function (t) { asked[t] = 1; });
     function byScore(a, b) { return b.score - a.score; }
     var top = list.sort(function (a, b) { return (asked[b.t] || 0) - (asked[a.t] || 0) || byScore(a, b); }).slice(0, max).sort(byScore);
     ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
@@ -360,6 +545,27 @@
       if (asked[a.t]) o.ask = ask;
       return o;
     });
+  }
+
+  // Which of the question's other words belong with its topic: the ones that at least two of the first five cards,
+  // formulas, cheat sheets or reader sections about it use right beside it. A practice question's own story does not
+  // count, and neither do everyday words. Four at most. The whole question settles which entries come first
+  // here, so "intrinsic value" in a dividend story looks at stock valuation and not at options.
+  // Everyday words that are never a study term on their own: adverbs, ordinals, amounts and the verbs of any story.
+  var EVERYDAY = toSet('back later ago away along around together still yet already soon now today twice late early every way long some first last next put puts get gets got give gives gave use uses used using find finds found keep keeps kept');
+  function alongside(ix, topic, list, kind) {
+    var lead = { t: topic.t.join(' '), w: topic.w, phrase: topic.t };
+    var top = search(ix, { terms: [lead].concat(list) }, { paste: true, typeWeight: typeWeight(kind) }).hits
+      .filter(function (h) { return h.doc.type !== 'mcq'; }).slice(0, 5);
+    list.forEach(function (a) {
+      a.near = 0;
+      if (!EVERYDAY[a.w]) top.forEach(function (h) {
+        var at = h.e.pos[a.ref];
+        if (at && topic.t.some(function (t) { return (h.e.pos[t] || []).some(function (p) { return at.some(function (q) { return Math.abs(p - q) <= 10; }); }); })) a.near++;
+      });
+    });
+    return list.filter(function (a) { return a.near > 1; }).sort(function (a, b) { return b.near - a.near || b.imp - a.imp; }).slice(0, 4)
+      .map(function (a) { return { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 }; });
   }
 
   // Is the pasted question asking for a number? Then a worked question or formula is the best match.
@@ -398,6 +604,8 @@
       terms = all0.filter(function (x) { if (seen[x.t] || (x.soft && hard[x.t])) return false; seen[x.t] = 1; return true; });
     } else terms = query.terms || [];
     if (!terms.length) return { hits: [], terms: [], partial: false };
+    var lead = terms.filter(function (x) { return x.phrase; })[0];
+    if (lead) return searchTopic(ix, lead, terms, opts);
     var groups = terms.map(function (x) {
       var alts = expand(ix, x.t);
       var w = alts.length ? Math.max(0.4, idf(ix, alts[0].t)) : 0;
@@ -449,6 +657,22 @@
     }
     res.sort(function (a, b) { return b.score - a.score; });
     return { hits: res, terms: terms, groups: groups, partial: partial };
+  }
+  // The topic decides: its results come in the order a typed search for it gives, and the other key terms only settle
+  // which of them comes first. n counts chips, so the badge matches what is on screen.
+  function searchTopic(ix, lead, terms, opts) {
+    var rest = terms.filter(function (x) { return x !== lead; }), also = Object.create(null);
+    var base = search(ix, { terms: lead.phrase.map(function (t) { return { t: t, w: t }; }) }, { typeWeight: opts.typeWeight });
+    if (rest.length) search(ix, { terms: rest }, { paste: true }).hits.forEach(function (h) { also[h.doc.id] = h; });
+    base.hits.forEach(function (h) {
+      var x = also[h.doc.id], hits = {};
+      Object.keys(h.hits).forEach(function (k) { hits[k] = h.hits[k]; });
+      if (x) Object.keys(x.hits).forEach(function (k) { hits[k] = x.hits[k]; });
+      h.score *= (1 + (x ? x.cov : 0)) * (h.e.named[lead.t] ? 1.25 : 1);
+      h.n = (h.req === lead.phrase.length ? 1 : 0) + (x ? x.n : 0); h.hits = hits;
+    });
+    base.hits.sort(function (a, b) { return b.score - a.score; });
+    return { hits: base.hits, terms: terms, groups: base.groups, partial: base.partial };
   }
   function nearBonus(lists) {
     // smallest window covering one position from each list (lists are short; greedy is fine)
@@ -534,7 +758,7 @@
     return 'p' + (h >>> 0).toString(36);
   }
 
-  return { bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
+  return { topicOf: topicOf, bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
     keyTerms: keyTerms, askedFor: askedFor, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });

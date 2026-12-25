@@ -158,6 +158,22 @@
     background: #ecfaf6;
     border: 1px solid #bbe7dc;
   }
+  /* A key-law line is one sentence. As a flex row each bold phrase became a narrow column of
+     its own, and the last ones were cut off on a phone. */
+  .learningReader #rdrWrap .kl li {
+    display: block;
+    position: relative;
+    padding-left: 1.3rem;
+  }
+  .learningReader #rdrWrap .kl li::before {
+    position: absolute;
+    left: 0;
+  }
+  /* A long source title wraps instead of widening the page. */
+  .learningReader #rdrWrap .srcref {
+    max-width: 100%;
+    white-space: normal;
+  }
   .learningReader #rdrWrap .confuse {
     background: #f3f4ff;
     border: 1px solid #dcdfff;
@@ -177,6 +193,13 @@
     color: #fff;
     font-weight: 650;
     border-color: #404675;
+  }
+  /* responsive-tables.js stacks tables at this width. The dark header band is gone there, so
+     the labels need dark text. */
+  @media (max-width: 560px) {
+    .learningReader #rdrWrap .tbl-scroll .rt-stack th {
+      color: #31366f;
+    }
   }
   .learningReader #rdrWrap .tbl-scroll td {
     border: 0;

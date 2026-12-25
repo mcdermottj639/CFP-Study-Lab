@@ -57,7 +57,7 @@ body .btn, body .tag, body .tts-btn, body .flashseg, body input, body select, bo
 }
 body .btn, body .tts-btn, body .opt, body .modchip, body select, body input:not([type=checkbox],[type=radio]) { min-height:44px }
 body .btn:not(.gray):not(.ghost), body .cs-btn:not(.ghost), body .cs-chip.on, body .cs-key:not(.off),
-body .flashseg button.on, body .modchip.on { background:var(--strong); border-color:var(--strong); color:#fff }
+body .flashseg button.on, body .flashopts button.on, body .modchip.on, body .tts-btn.speaking { background:var(--strong); border-color:var(--strong); color:#fff }
 body .opt { padding:14px 16px; text-align:left }
 body .opt:hover { background:var(--tint) }
 body .opt.correct { background:#e0f7f1; border-color:#007d74 }
@@ -74,6 +74,12 @@ html[data-theme="dark"] body .flash, html[data-theme="dark"] body .opt { backgro
 html[data-theme="dark"] body .flashseg, html[data-theme="dark"] body .opt:hover { background:var(--tint) }
 html[data-theme="dark"] body .coach { --cgreen:#3156c2; --csoft:var(--tint) }
 html[data-theme="dark"] body [style*="#f4ecdf"], html[data-theme="dark"] body [style*="#f4f7ff"] { background:var(--soft)!important }
+/* Status pills carry light-theme colors inline. The dark palette lightened only the text, so it vanished on its pale pill. */
+html[data-theme="dark"] body .pill:is([style*="#e7f7ef"],[style*="#eaf0ff"],[style*="#fdecea"],[style*="#fff5e6"]) { background:var(--soft)!important }
+html[data-theme="dark"] body .pill[style*="color:#1f7a4d"] { color:var(--good)!important }
+html[data-theme="dark"] body .pill:is([style*="color:#b0731f"],[style*="color:#b06a00"]) { color:var(--warn)!important }
+html[data-theme="dark"] body .pill[style*="color:#c0453d"] { color:var(--bad)!important }
+html[data-theme="dark"] body .pill[style*="color:#5b4b3a"] { color:var(--ink)!important }
 #cfpTkBtn { background:var(--strong)!important; width:40px!important; height:40px!important; right:max(6px,env(safe-area-inset-right))!important; top:max(6px,env(safe-area-inset-top))!important }
 html.pf-side-status #cfpTkBtn { right:calc(6px + var(--duo-r))!important }
 html.pf-side-status:not([data-duo-pose]) body #appHeader { padding-right:calc(var(--duo-r) + 48px) }
