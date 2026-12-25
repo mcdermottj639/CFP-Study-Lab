@@ -71,3 +71,36 @@ test('time away: each measured row reports idle days; the fading discount is an 
   const strong = mk(7, 30, 1, 60, 22);
   assert.ok(F.forecast(strong, NOW, null, null, { anchor: 'last' })[6].p > F.forecast(strong, NOW)[6].p);
 });
+
+/* ---------- pace to a deadline ---------- */
+test('pace: tried and proficient follow the Today rules, rate from the window, straight line capped at the total', () => {
+  const DAY = 86400000, now = Date.UTC(2027, 0, 10, 12), ids = ['LO 1.1.1', 'LO 1.1.2', 'LO 2.1.1', 'LO 2.1.2'], keyLo = { a: ids[0], b: ids[0], c: ids[1], d: ids[1], e: ids[2], f: ids[2], g: ids[3] };
+  const at = (k, ok, daysAgo, extra) => Object.assign({ mod: 'FP513', questionKey: k, correct: ok, ts: now - daysAgo * DAY, src: 'mcq' }, extra);
+  const old = [at('a', 1, 30), at('b', 1, 30), at('c', 1, 30), at('d', 0, 30), at('zz', 1, 30), at('a', 1, 29, { src: 'card' }), at('x', 1, 29, { mod: 'FP512' })];
+  const recent = [at('d', 1, 5), at('e', 1, 4), at('f', 1, 4), at('g', 1, 3), at('g', 1, 2), at('a', 1, 2), at('b', 1, 2), at('c', 1, 1)];
+  const p = F.pace(old.concat(recent), now, keyLo, ids, now + 42 * DAY);
+  assert.equal(p.ok, true); assert.equal(p.total, 4); assert.equal(p.tried, 4); assert.equal(p.prof, 3, 'one right question is not proficient');
+  assert.equal(p.n, 8); assert.equal(p.span, 21); assert.equal(p.days, 42);
+  assert.ok(Math.abs(p.profWk - 2 / 3) < 1e-9, 'two more proficient in 21 days'); assert.ok(Math.abs(p.triedWk - 2 / 3) < 1e-9);
+  assert.equal(p.projProf, 4, 'capped at the total'); assert.equal(p.projTried, 4);
+  assert.ok(Math.abs(p.needProf - 1 / 6) < 1e-9);
+  const before = F.pace(old, now - 22 * DAY, keyLo, ids, now + 42 * DAY);
+  assert.equal(before.tried, 2); assert.equal(before.prof, 1, 'a right and a wrong question is 50% of the latest answers');
+  // proficiency can drop back: the latest answer on both questions of an objective turns wrong
+  const drop = F.pace(old.concat(recent, [at('e', 0, 0.5), at('f', 0, 0.4)]), now, keyLo, ids, now + 42 * DAY);
+  assert.equal(drop.prof, 2); assert.equal(drop.tried, 4);
+});
+test('pace: thin or brand-new history says "not enough data (n)" and never projects; no deadline gives rates only', () => {
+  const DAY = 86400000, now = Date.UTC(2027, 0, 10, 12), ids = ['LO 1.1.1', 'LO 1.1.2'], keyLo = { a: ids[0], b: ids[0], c: ids[1] };
+  const at = (k, ok, daysAgo) => ({ mod: 'FP513', questionKey: k, correct: ok, ts: now - daysAgo * DAY, src: 'mcq' });
+  const few = F.pace([at('a', 1, 10), at('b', 1, 9), at('c', 1, 8)], now, keyLo, ids, now + 30 * DAY);
+  assert.equal(few.ok, false); assert.equal(few.label, 'not enough data (3)'); assert.equal(few.projProf, undefined); assert.equal(few.prof, 1); assert.equal(few.tried, 2);
+  assert.ok(Math.abs(few.needProf - 7 / 30) < 1e-9, 'what is needed is still stated');
+  const today = []; for (let i = 0; i < 12; i++) today.push(at(i % 2 ? 'a' : 'b', 1, 0.01 * i));
+  assert.equal(F.pace(today, now, keyLo, ids, now + 30 * DAY).ok, false, 'one day of answers is not a pace');
+  const none = F.pace([], now, keyLo, ids, now + 30 * DAY); assert.equal(none.ok, false); assert.equal(none.label, 'not enough data (0)'); assert.equal(none.tried, 0);
+  const many = []; for (let i = 0; i < 10; i++) many.push(at(['a', 'b', 'c'][i % 3], 1, 10 - i));
+  const open = F.pace(many, now, keyLo, ids, null); assert.equal(open.ok, true); assert.equal(open.days, null); assert.equal(open.projProf, undefined); assert.ok(open.profWk > 0);
+  // a short history uses its own length, not the full window
+  assert.ok(Math.abs(open.span - 10) < 1e-9); assert.ok(Math.abs(open.profWk - 1 / 10 * 7) < 1e-9);
+});

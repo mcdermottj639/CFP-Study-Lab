@@ -84,13 +84,14 @@ async function life(policy, seed, o) {
   const mean = (a, f) => a.reduce((s, x) => s + f(x), 0) / (a.length || 1);
   const out = { sessions, answers, distinct: seen.length, repeatShare: repeats / answers, earlyShare: early / answers, tried: snap.attempted, proficient: snap.proficient, recalled: snap.recalled, dueLeft: snap.dueFP513,
     reviewRight: repeats ? reviewOk / repeats : 0, seenRight: mean(seen, (q) => p(q, o.days)), examRight: mean(all, (q) => p(q, o.days)), errors: app.errors.length };
+  if (o.keep) { out.attempts = JSON.parse(app.run("JSON.stringify(S.attempts.filter(a => a.mod === 'FP513').map(a => ({ mod: a.mod, questionKey: a.questionKey, correct: !!a.correct, ts: a.ts, src: a.src })))")); out.keyLo = {}; bank.forEach((q) => { if (q.lo) out.keyLo[q.k] = q.lo; }); out.t0 = T0; }
   app.close(); return out;
 }
 const POLICIES = (arg('policies', '') || 'ladder,fsrs,ladder+fresh,fsrs+fresh').split(',');
 async function compare(o) {
   o = Object.assign({ days: 54, minutes: 10, seeds: 6, target: 0.9, memory: 'fsrs', transfer: 1 }, o); const res = {};
   for (const policy of POLICIES) { const rs = []; for (let s = 1; s <= o.seeds; s++) rs.push(await life(policy, s, o));
-    res[policy] = {}; Object.keys(rs[0]).forEach((k) => { res[policy][k] = +(rs.reduce((a, r) => a + r[k], 0) / rs.length).toFixed(3); }); res[policy].per = rs.map((r) => +r.examRight.toFixed(4)); }
+    res[policy] = {}; Object.keys(rs[0]).filter((k) => typeof rs[0][k] === 'number').forEach((k) => { res[policy][k] = +(rs.reduce((a, r) => a + r[k], 0) / rs.length).toFixed(3); }); res[policy].per = rs.map((r) => +r.examRight.toFixed(4)); }
   res.wins = {}; POLICIES.slice(1).forEach((k) => { res.wins[k] = res[k].per.filter((x, i) => x > res[POLICIES[0]].per[i]).length + ' of ' + o.seeds; }); return { options: o, ...res };
 }
 module.exports = { compare, life, fsrsDates };

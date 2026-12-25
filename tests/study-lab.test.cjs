@@ -255,6 +255,44 @@ test('Studio headline: weakest module is on the first screen (second button, or 
   assert.ok(!active.includes('Weakest'), 'a saved session keeps its Resume headline');
 });
 
+/* ---------- pace to the course deadline ---------- */
+test('pace line: counts match the Today card, projection only with enough dated answers, numbers only in the Studio snapshot, nothing written', async () => {
+  const a = await open(LEGACY); a.eval(SEED);
+  a.eval(`(() => { const d = new Date(Date.now() + 50 * 86400000), p = (n) => (n < 10 ? '0' : '') + n; S.courseDue.FP513 = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })(); save(); go("dash")`);
+  assert.match(a.$('#labPace').textContent, /Pace to \w+ \d+: not enough data \(0\)/, 'no answers: stated, not guessed');
+  assert.equal(a.eval('StudyMetrics.snapshot().lab.pace.ok'), false);
+  // 40 answers spread over 20 days: modules 1 and 2, most right
+  a.eval(`seed(1, 20, 17); seed(2, 20, 15); S.attempts.filter(x => x.mod === 'FP513').forEach((x, i) => { x.ts = Date.now() - (20 - i / 2) * 86400000; }); save(); go("dash")`);
+  const p = JSON.parse(a.eval('JSON.stringify(CFPLAB.pace())')), ls = JSON.parse(a.eval(`JSON.stringify((() => { const s = FP513COURSE.loStatus(), v = Object.keys(s).map(k => s[k]); return { total: v.length, tried: v.filter(x => x.attempted).length, prof: v.filter(x => x.proficient).length }; })())`));
+  assert.equal(p.total, 48); assert.equal(p.total, ls.total); assert.equal(p.tried, ls.tried, 'tried matches the Today card'); assert.equal(p.prof, ls.prof, 'proficient matches the Today card');
+  assert.ok(p.tried > 0); assert.equal(p.ok, true); assert.ok(p.projTried >= p.tried && p.projTried <= 48); assert.ok(p.projProf >= p.prof && p.projProf <= 48); assert.ok(p.days === 50 || p.days === 51);
+  const txt = a.$('#labPace').textContent;
+  assert.match(txt, new RegExp(p.prof + ' → about ' + p.projProf + 'of 48 proficient by ')); assert.match(txt, new RegExp(p.tried + ' → about ' + p.projTried + 'of 48 tried'));
+  assert.match(txt, /At your last 20 days' pace/); assert.match(txt, /straight-line estimate/);
+  const before = a.eval('JSON.stringify(S)'), snap = JSON.parse(a.eval('JSON.stringify(StudyMetrics.snapshot().lab.pace)'));
+  assert.equal(snap.projProf, p.projProf); assert.equal(snap.prof, p.prof); assert.equal(snap.total, 48);
+  Object.values(snap).forEach((v) => assert.ok(v === null || typeof v === 'number' || typeof v === 'boolean' || /^\w{3} \d+$/.test(v), 'numbers and a date only'));
+  assert.equal(a.eval('JSON.stringify(S)'), before, 'reading writes nothing');
+  // no deadline, or one already past: no line at all
+  a.eval('S.courseDue.FP513 = "2026-01-01"; save(); go("dash")');
+  assert.equal(a.$('#labPace'), null); assert.equal(a.eval('StudyMetrics.snapshot().lab.pace'), undefined);
+  assert.deepEqual(a.errors, []);
+});
+
+test('Studio Today: pace row shows the projection, or "not enough data (n)", and is absent without lab data', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'study-home.js'), 'utf8');
+  const from = src.indexOf('(d.lab?.pace'), to = src.indexOf("\n        : '') +", from);
+  assert.ok(from > 0 && to > from);
+  const row = new Function('d', 'action', 'tag', 'homeNum', 'esc', 'return ' + src.slice(from, to) + ": '')");
+  const action = (...x) => x.join('|'), tag = (t) => t, homeNum = (n) => (Number.isFinite(n) ? n : '—'), esc = (s) => String(s).replaceAll('<', '&lt;');
+  const base = { n: 30, total: 48, tried: 20, prof: 12, days: 52, by: 'Feb 15', needProf: 4.8 };
+  const ok = row({ lab: { pace: Object.assign({ ok: true, profWk: 3.1, projProf: 35, projTried: 44 }, base) } }, action, tag, homeNum, esc);
+  assert.match(ok, /Pace · about 35 of 48 proficient by Feb 15\|12 now · 3\.1 a week, 4\.8 a week needed for all 48 · 52 days left\|native\('dash'\)/);
+  const thin = row({ lab: { pace: Object.assign({ ok: false, profWk: null, projProf: null }, base, { n: 3 }) } }, action, tag, homeNum, esc);
+  assert.match(thin, /Pace to Feb 15 · not enough data \(3\)\|12 now · 4\.8 a week needed for all 48 · 52 days left/);
+  assert.equal(row({ lab: { weak: null } }, action, tag, homeNum, esc), ''); assert.equal(row({}, action, tag, homeNum, esc), '');
+});
+
 /* ---------- version line on the first screen ---------- */
 // The real Studio page, drawn in jsdom with a stubbed snapshot (its host page is not needed for the text).
 async function studioToday(app) {
