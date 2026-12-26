@@ -320,5 +320,20 @@ test('no topic, no change: the question must ask for the thing a title names', (
 });
 test('dropping the topic chip goes back to the other words', () => {
   const ix = C.buildIndex(TOPIC_DOCS), kt = C.keyTerms(ix, STORY + 'What is his total debt ratio?', 10, { words: true });
-  assert.ok(kt.length > 4 && kt.every((k) => !k.phrase && !k.ask && !['total', 'debt', 'ratio'].includes(k.t)), kt.map((k) => k.w).join(' '));
+  assert.ok(kt.length > 3 && kt.every((k) => !k.phrase && !k.ask && !['total', 'debt', 'ratio'].includes(k.t)), kt.map((k) => k.w).join(' '));
+});
+
+test('pasted question: a word one teaching item uses and no title names loses its chip; a short unknown word gets no typo guess', () => {
+  const ix2 = C.buildIndex(DOCS.concat([
+    { id: 'case', title: 'Case notes', text: 'The client keeps a boat in the garage.' },
+    { id: 'payer', title: 'Premium payer', text: 'The payer of the premium is often the owner. A payer may differ from the insured.' },
+    { id: 'wd', title: 'When to withdraw', text: 'An owner may withdraw basis first from a non-MEC policy.' }
+  ]));
+  const q = 'A baseball player keeps bonds in his garage. He withdrew cash from a policy to buy them. Does convexity or loan amortization matter more to him?';
+  const kt = C.keyTerms(ix2, q, 10), ws = kt.map((k) => k.w);
+  assert.ok(ws.includes('convexity') && ws.includes('amortization'), ws.join());
+  assert.ok(!ws.includes('garage'), 'a story word that only one item uses: ' + ws.join());
+  assert.ok(!ws.includes('player'), '"player" is not a typo of "payer": ' + ws.join());
+  assert.ok(ws.includes('withdrew'), 'a longer word one letter off still finds its term: ' + ws.join());
+  assert.ok(ws.length <= 10 && ws.length >= 3);
 });

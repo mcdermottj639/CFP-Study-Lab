@@ -1,0 +1,120 @@
+{
+ "source": "CLAUDE.md",
+ "commit": "e14938f",
+ "movedOn": "December 24, 2026",
+ "sourceLines": 1670,
+ "sourceSha256": "96e0d06dadc12f6640f512cff4e7504d56a79f71940ff908ac78d1cc71bcb7e8",
+ "sourceCharacters": 151801,
+ "blocks": [
+  {
+   "origLines": [
+    1,
+    27
+   ],
+   "lines": 27,
+   "file": "docs/claude/overview.md",
+   "sha256": "b3f63039d25575ca93a8c76e0bc27eedcd3d48bc8d098f7893eb60eeb1908188"
+  },
+  {
+   "origLines": [
+    28,
+    262
+   ],
+   "lines": 235,
+   "file": "docs/claude/release-log.md",
+   "sha256": "323d0306427b5e912e5503b0c5ad219a99359ca82f374f876b11930c2d494f75",
+   "leftOut": "a private link or file id, replaced by words"
+  },
+  {
+   "origLines": [
+    263,
+    368
+   ],
+   "lines": 106,
+   "file": "docs/claude/fp513.md",
+   "sha256": "30dcadfaa484db39758476a0227399da6e3e8e4b44153e089ce5cdb1530f66d3",
+   "leftOut": "a private link or file id, replaced by words"
+  },
+  {
+   "origLines": [
+    369,
+    462
+   ],
+   "lines": 94,
+   "file": "docs/claude/study-engine.md",
+   "sha256": "0f6d8a955182ab64c4addca5dc36b563ee854fd7d9b9d60e1cc4c7531f1effa0"
+  },
+  {
+   "origLines": [
+    463,
+    683
+   ],
+   "lines": 221,
+   "file": "docs/claude/read-aloud.md",
+   "sha256": "f5100d884c0d4deb9a057f5937f6aa919b85a48abd37a4c1c6d9e6dec6894698"
+  },
+  {
+   "origLines": [
+    684,
+    715
+   ],
+   "lines": 32,
+   "file": "docs/claude/study-engine.md",
+   "sha256": "06205cc0edf2b79f1405a20041ba05283f77625eee427fb54a544a8c3ce2f6c9"
+  },
+  {
+   "origLines": [
+    716,
+    785
+   ],
+   "lines": 70,
+   "file": "docs/claude/look.md",
+   "sha256": "e644ea27425951ac828d938fd90168981c46d84089dfa0764d47a7c991fac211"
+  },
+  {
+   "origLines": [
+    786,
+    930
+   ],
+   "lines": 145,
+   "file": "docs/claude/study-engine.md",
+   "sha256": "08d3f2cce030a76eca31f7ef6fb7b06f92a1cc80470e09967a3d951692c5cb93"
+  },
+  {
+   "origLines": [
+    931,
+    1162
+   ],
+   "lines": 232,
+   "file": "docs/claude/build-and-content.md",
+   "sha256": "39d291bb64872f492cb4e57f110495d2d46df38f2bc517e91fe71e6ee7f9cfa0"
+  },
+  {
+   "origLines": [
+    1163,
+    1399
+   ],
+   "lines": 237,
+   "file": "docs/claude/readers-and-modules.md",
+   "sha256": "efafbbcd82689ebeb558b41d0958f1304ebd2c7c302bb8b3101732a359e9a9f6"
+  },
+  {
+   "origLines": [
+    1400,
+    1580
+   ],
+   "lines": 181,
+   "file": "docs/claude/media.md",
+   "sha256": "0038df186fa615942e7a56fdd26ad0c3cbabfdb24c8854f04fd4341c2872280f"
+  },
+  {
+   "origLines": [
+    1581,
+    1670
+   ],
+   "lines": 90,
+   "file": "docs/claude/sync-and-deploy.md",
+   "sha256": "92d6b2393f9bb564aaffc92e6008c2c4a3fb22b6c99c3c622be67141c3fc54aa"
+  }
+ ]
+}
