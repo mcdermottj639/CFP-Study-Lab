@@ -337,3 +337,25 @@ test('pasted question: a word one teaching item uses and no title names loses it
   assert.ok(ws.includes('withdrew'), 'a longer word one letter off still finds its term: ' + ws.join());
   assert.ok(ws.length <= 10 && ws.length >= 3);
 });
+
+test('a pasted question: a short card about it beats a long section that uses its words far apart (Dec 25)', () => {
+  const pad = (n) => Array.from({ length: n }, (_, i) => 'filler' + String.fromCharCode(97 + i % 26) + String.fromCharCode(97 + (i / 26 | 0))).join(' ');
+  const docs = [
+    { id: 'long', type: 'reader', title: 'Fund rules', text: ['coupon', 'reinvest', 'lower', 'rates'].map((w) => (w + ' ').repeat(8) + pad(70)).join(' ') },
+    { id: 'card', type: 'card', title: 'Bond risk', text: 'What happens when coupon payments must be put to work at lower rates? — The investor can only reinvest them for less.' },
+  ].concat(DOCS);
+  const ix = C.buildIndex(docs), terms = ['coupon', 'reinvest', 'lower', 'rates'].map((w) => ({ t: C.stem(w), w }));
+  assert.equal(C.search(ix, { terms }, { paste: true }).hits[0].doc.id, 'card');
+});
+
+test('snippet shows a passage: cells stay apart, a label brings its text, long sentences open at the matched part (Dec 25)', () => {
+  const cells = '<table><tr><th>Plan</th><th>Rule</th></tr><tr><td>COBRA</td><td>Withdrawals:</td><td>Coverage continues for 18 months</td></tr></table>';
+  const a = C.snippet(cells, ['withdrawal'], 200).text;
+  assert.match(a, /Withdrawals: Coverage continues for 18 months/);
+  assert.match(C.snippet(cells, ['plan', 'rule'], 200).text, /Plan · Rule/);
+  const two = C.snippet('Premiums are level. A deductible applies first. The coinsurance share comes next. Nothing else matters here at all today.', ['deductibl', 'coinsuranc'], 200);
+  assert.match(two.text, /deductible applies first\. The coinsurance share/);
+  const long = C.snippet(Array(60).fill('ordinary').join(' ') + ' then immunization matches duration to the goal ' + Array(40).fill('words').join(' '), ['immunization', 'duration'].map(C.stem), 120);
+  assert.match(long.text, /immunization matches duration/); assert.ok(long.lead); assert.ok(long.text.length <= 122);
+  assert.deepEqual(C.snippet('', ['x'], 100), { text: '', lead: false });
+});

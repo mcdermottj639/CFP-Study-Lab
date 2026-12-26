@@ -1,8 +1,17 @@
-# CFP Study Lab: release notes, v2.115.0 to v2.122.0
+# CFP Study Lab: release notes, v2.115.0 to v2.126.0
 
 > **ARCHIVE / REFERENCE — not default context.** Moved word for word from the repo-root `CLAUDE.md` (e14938f) on December 24, 2026. Where this text and the root `CLAUDE.md` disagree, the root page wins.
 
 > Open it when: you need to know why something is the way it is, or you touch the Duo layouts, Studio, Search or the saved questions. New release notes go at the top of this file. Search first (`grep -n "word" docs/claude/release-log.md`), then read those lines.
+
+### v2.126.0 — long sections count by their best passage, better previews (search lab night 10)
+Jack, Dec 25 2026: "Ship the search lab". Search only: no study content, scoring or progress changes.
+- **Pasted questions (`search`, `inPassage` in `cfp-search-core.js`):** an entry longer than 60 words counts for the share of its
+  matched weight that its best 60 words hold (power 1.5), so a long reader section no longer wins on scattered everyday words.
+  Typed searches are unchanged.
+- **Previews (`snippet`):** the run of sentences, list items or table cells (up to maxLen) with the most matched terms; never
+  stops at a bare label. The yardstick scores this too (`SEARCH-EVAL-SNIPPETS`).
+- **Yardstick:** 56 pasted cases, old to new code: 44/49/54 to 46/52/55, MRR 0.852 to 0.879. What was tried and dropped: `lab/SEARCH-LAB.md`.
 
 ### Study lab controls (released in v2.123.0, PR #24; newer lab work stays on branch `lab/study`)
 - `study-lab.js` loads last (after `study-learning.js`, with `fsrs-core.js` and `fp513-forecast.js`; all three in `sw.js` `CORE_ASSETS`). It injects its own CSS and never writes `S`.
