@@ -653,6 +653,7 @@
       var cov = totalW ? got / totalW : 0;
       var near = 1;
       if (firstPos.length >= 2 && !opts.paste) near = nearBonus(firstPos);
+      if (opts.paste && nGot > 1 && e.len > PASSAGE) near = Math.pow(inPassage(e, groups, hits), 1.5);
       var lenNorm = 1 + 0.18 * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
       var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1);
@@ -683,6 +684,25 @@
     base.hits.sort(function (a, b) { return b.score - a.score; });
     return { hits: base.hits, terms: terms, groups: base.groups, partial: base.partial };
   }
+  // Pasted questions: a long reader section uses "work", "put" and "month" somewhere, far apart, and used to beat the
+  // short card that is about the question. So an entry longer than one passage counts for the share of its matched
+  // weight that its best passage holds. Search lab, Dec 25 2026: 60 words at power 1.5; 45-65 words at power 1 also gain.
+  var PASSAGE = 60;
+  function inPassage(e, groups, hits) {
+    var occ = [], n = Object.create(null), tot = 0, cur = 0, best = 0, j = 0;
+    groups.forEach(function (g) {
+      if (!hits[g.t]) return;
+      tot += g.w; n[g.t] = 0;
+      e.pos[hits[g.t]].forEach(function (p) { occ.push({ p: p, g: g }); });
+    });
+    occ.sort(function (a, b) { return a.p - b.p; });
+    occ.forEach(function (o) {
+      if (!n[o.g.t]++) cur += o.g.w;
+      while (o.p - occ[j].p > PASSAGE) { if (!--n[occ[j].g.t]) cur -= occ[j].g.w; j++; }
+      if (cur > best) best = cur;
+    });
+    return tot ? Math.min(1, best / tot) : 1;
+  }
   function nearBonus(lists) {
     // smallest window covering one position from each list (lists are short; greedy is fine)
     var ptr = lists.map(function () { return 0; }), best = Infinity;
@@ -696,22 +716,45 @@
     return span <= 0 ? 1.45 : span <= 6 ? 1.25 : span <= 20 ? 1.08 : 1;
   }
 
-  // Best sentence(s) for a snippet + the surface words to highlight.
+  // The passage to show under a result: the run of sentences, list items or table cells (up to maxLen characters) that
+  // holds the most matched terms. Cells and list items are kept apart with a dot, and a run never stops at a bare
+  // "Withdrawals:". Search lab, Dec 25 2026 (it used to be the single best sentence, often a table heading).
   function snippet(text, hitTerms, maxLen) {
     maxLen = maxLen || 220;
-    var p = plain(text);
     var want = Object.create(null); hitTerms.forEach(function (t) { want[t] = 1; });
-    var sents = p.replace(/([.!?;:])\s+/g, '$1\u0001').split(/\u0001|\s+[•·]\s+/);
-    var best = null, bestN = -1;
-    sents.forEach(function (s, i) {
-      var n = 0, got = Object.create(null);
-      tokens(s, { index: 1 }).forEach(function (x) { if (want[x.t] && !got[x.t]) { got[x.t] = 1; n++; } });
-      if (n > bestN) { bestN = n; best = i; }
+    var bits = [];
+    String(text == null ? '' : text).replace(/<\/(?:td|th|tr|li|p|div|h[1-6]|summary|caption|dt|dd)>|<br\s*\/?>/gi, '\u0001').split('\u0001').forEach(function (block) {
+      var first = true;
+      plain(block).replace(/([.!?;])\s+/g, '$1\u0001').split(/\u0001|\s+[\u2022\u00b7]\s+/).forEach(function (sent) {
+        // A sentence longer than the snippet is cut into pieces, so the piece with the terms can be shown.
+        var ws = sent.split(' '), step = sent.length > maxLen ? 8 : ws.length;
+        for (var i = 0; i < ws.length; i += step) {
+          var s = ws.slice(i, i + step).join(' '); if (!/[a-z0-9]/i.test(s)) continue;
+          var got = Object.create(null); tokens(s, { index: 1 }).forEach(function (x) { if (want[x.t]) got[x.t] = 1; });
+          bits.push({ s: s, got: Object.keys(got), sep: first && i === 0 ? ' \u00b7 ' : ' ', open: i + step < ws.length });
+          first = false;
+        }
+      });
     });
-    var out = sents[best] || p;
-    if (out.length < 90 && sents[best + 1]) out += ' ' + sents[best + 1];
-    if (out.length > maxLen) out = out.slice(0, maxLen).replace(/\s\S*$/, '') + ' …';
-    return { text: out, lead: best > 0 };
+    if (!bits.length) return { text: '', lead: false };
+    var best = null;
+    bits.forEach(function (b, i) {
+      if (i && !b.got.length) return;
+      var out = '', end = i, seen = Object.create(null), n = 0, last = i, cut = '';
+      for (var j = i; j < bits.length; j++) {
+        var add = (j > i ? (/[.!?;:]$/.test(out) ? ' ' : bits[j].sep) : '') + bits[j].s;
+        if (j > i && out.length + add.length > maxLen) break;
+        out += add; end = j;
+        bits[j].got.forEach(function (t) { if (!seen[t]) { seen[t] = 1; n++; last = j; cut = out; } });
+      }
+      if (!best || n > best.n) best = { n: n, i: i, end: end, last: last, out: out, cut: cut || out };
+    });
+    // Past the last matched term, keep going only while the snippet is short or ends on a label.
+    var text1 = best.cut, k = best.last;
+    while (k < best.end && (text1.length < 90 || /:$/.test(text1) || bits[k].open)) { k++; text1 += (/[.!?;:]$/.test(text1) ? ' ' : bits[k].sep) + bits[k].s; }
+    if (text1.length > maxLen) text1 = text1.slice(0, maxLen).replace(/\s\S*$/, '') + ' \u2026';
+    else if (bits[k].open) text1 += ' \u2026';
+    return { text: text1, lead: best.i > 0 };
   }
 
   // Which words in `text` should be highlighted for these index terms (works on surface words).
