@@ -74,7 +74,7 @@ Code: night 10 (Dec 25) = v2.125.0 (main, which holds night 9) + passage scoring
 15. Client names outside the `FIRST` list still take a slot when two or more case items use them (Lena, Omar); single-use ones (Yusuf, Dmitri) went Dec 24. Try a rule instead of a longer list: a word capitalized mid-sentence in the paste and never lower-case in the material is a name. Checked Dec 24 (extra round), not built: 218 words fit, and beside the names sit Equifax, Experian, Nasdaq, Fitch, Morningstar, Russell, Wilshire, Ginnie/Fannie/Freddie/Sallie Mae, Kahneman, Tversky and Congress, which a question may be about. The rule needs a second signal that tells Omar from Equifax before it can be tried.
 
 ## Waiting on Jack (optional)
-- Say "ship the search lab" for night 10 (Dec 25: long sections no longer crowd out the right card, and better result previews). Night 9 is live since v2.125.0.
+- Nothing to ship: night 10 went out in v2.126.0 (Jack, Dec 25: "Ship the search lab").
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
