@@ -485,6 +485,48 @@
     return alts.filter(function (a) { if (seen[a.t]) return false; seen[a.t] = 1; return true; }).slice(0, 8);
   }
 
+  // ---- answer choices (search lab, Dec 26 2026) ----
+  // A question is usually pasted with its choices, and one long section that mentions all four used to lead. When at
+  // least two choices are things the material names or explains, a result about ONE of them is lifted; which one leads
+  // is still up to the question's own words. Lettered choices ("A. ...", "(b) ..."), or, without letters, three to six
+  // short lines after the line that asks.
+  function choicesOf(text) {
+    var s = String(text == null ? '' : text).replace(/\r\n?/g, '\n'), re = /(^|\s)\(?([A-Fa-f])[.)][ \t]*(?=\S)/g, at = [], m, i;
+    while ((m = re.exec(s))) {
+      var k = m[2].toLowerCase().charCodeAt(0) - 97, up = m[2] < 'a', x = { from: m.index, to: re.lastIndex, up: up };
+      if (k === at.length && (!k || up === at[0].up)) at.push(x);
+      else if (!k && at.length < 2) at = [x];
+    }
+    if (at.length > 1) return at.map(function (a, n) { return plain(s.slice(a.to, n + 1 < at.length ? at[n + 1].from : s.length).split('\n')[0]); });
+    var lines = s.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    for (i = lines.length - 1; i >= 0; i--) if (/[?:]$/.test(lines[i])) break;
+    var opt = lines.slice(i + 1);
+    return i < 0 || opt.length < 3 || opt.length > 6 || opt.some(function (l) { return l.split(/\s+/).length > 12; }) ? [] : opt;
+  }
+  function sideBySide(e, t) {
+    return holdsAll(e.tf, t) && e.pos[t[0]].some(function (p) { for (var i = 1; i < t.length; i++) if (e.pos[t[i]].indexOf(p + i) < 0) return false; return true; });
+  }
+  // The choices the material knows: a title, or words that some of it (at most 5%) uses side by side. Numbers and
+  // whole-sentence choices are left out. "HSA (Health Savings Account)" counts under either name.
+  function knownChoices(ix, text) {
+    var seen = Object.create(null), out = [];
+    choicesOf(text).forEach(function (c) {
+      var b = /^(.*?)\(([^)]*)\)(.*)$/.exec(c);
+      (b ? [b[1] + b[3], b[2]] : [c]).some(function (f) {
+        var t = tokens(f).map(function (x) { return x.t; }), k = t.join(' ');
+        if (!t.length || t.length > 5 || seen[k]) return false;
+        if (!(ix.names[k] && ix.names[k].w)) { var n = usedTogether(ix, t); if (!n || n > ix.n * 0.05) return false; }
+        seen[k] = 1; out.push({ k: k, t: t }); return true;
+      });
+    });
+    return out.length > 1 ? out : [];
+  }
+  // How far an entry is about a choice: 1 its title names it, 0.8 its title or card front holds it, 0.5 its text does.
+  // A practice question lists choices of its own, so only its title counts.
+  function aboutChoice(e, c) {
+    return e.named[c.k] ? 1 : e.doc.type === 'mcq' || !sideBySide(e, c.t) ? 0 : holdsAll(e.head, c.t) ? 0.8 : 0.5;
+  }
+
   // Paste mode: pick the key terms of a whole question.
   // v2.119.1 (Jack, Dec 11 2026: a major-medical deductible/coinsurance question surfaced "george", "recently",
   // "according" and "calculations" as key terms and dropped "deductible"). Rare is not the same as important:
@@ -549,9 +591,12 @@
     var solid = top.filter(function (a) { return a.e > 1 || (ix.hdf && ix.hdf[a.ref]) || a.abbr || /\d/.test(a.t) || asked[a.t]; });
     if (solid.length >= 3) top = solid;
     ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
+    var choices = knownChoices(ix, text), kept = Object.create(null); top.forEach(function (a) { kept[a.t] = 1; });
+    choices.forEach(function (c) { c.chips = c.t.filter(function (t) { return kept[t]; }); });
     return top.map(function (a) {
       var o = { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 };
       if (asked[a.t]) o.ask = ask;
+      if (choices.length) o.choices = choices;
       return o;
     });
   }
@@ -632,6 +677,10 @@
       var got = 0; ask.forEach(function (t, i) { if (e.head[t]) got += askW[i]; });
       return Math.pow(got / askSum, 2) / (1 + 0.1 * Math.max(0, e.headN - ask.length));
     }
+    // Naming a choice counts like two of the question's rarest words. Dropping a choice's chip switches that choice off.
+    var on = Object.create(null); terms.forEach(function (x) { on[x.t] = 1; });
+    var choices = ((terms.filter(function (x) { return x.choices; })[0] || {}).choices || []).filter(function (c) { return holdsAll(on, c.chips); });
+    var choiceW = choices.length ? 2 * maxW : 0; totalW += choiceW;
     var res = [];
     ix.entries.forEach(function (e) {
       var sc = 0, got = 0, hits = {}, nGot = 0, nReq = 0, firstPos = [];
@@ -649,6 +698,12 @@
         }
         if (best) { sc += g.w * best; got += g.w; nGot++; if (!SOFTNUM[g.t] && !g.soft) nReq++; hits[g.t] = bt; firstPos.push(e.pos[bt]); }
       });
+      var part = 0, pick = null;
+      choices.forEach(function (c) { var p = aboutChoice(e, c); if (p > part) { part = p; pick = c; } });
+      if (pick) {
+        sc += choiceW * part; got += choiceW * part; nGot = nGot || 1;
+        pick.t.forEach(function (t) { if (e.tf[t] && !hits[t]) hits[t] = t; });
+      }
       if (!nGot) return;
       var cov = totalW ? got / totalW : 0;
       var near = 1;
@@ -811,6 +866,6 @@
   }
 
   return { topicOf: topicOf, bindQuestionSave: bindQuestionSave, questionId: questionId, plain: plain, stem: stem, words: words, tokens: tokens, buildIndex: buildIndex, expand: expand,
-    keyTerms: keyTerms, askedFor: askedFor, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
+    keyTerms: keyTerms, choicesOf: choicesOf, askedFor: askedFor, pasteKind: pasteKind, typeWeight: typeWeight, looksPasted: looksPasted, search: search, snippet: snippet, highlightWords: highlightWords,
     editDist: editDist, ABBR: ABBR };
 });

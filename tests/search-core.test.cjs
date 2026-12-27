@@ -359,3 +359,30 @@ test('snippet shows a passage: cells stay apart, a label brings its text, long s
   assert.match(long.text, /immunization matches duration/); assert.ok(long.lead); assert.ok(long.text.length <= 122);
   assert.deepEqual(C.snippet('', ['x'], 100), { text: '', lead: false });
 });
+
+test('answer choices: read with letters, on one line, or as bare lines; ordinary text has none (Dec 26)', () => {
+  const four = ['Duration', 'Convexity', 'QLAC', 'Risk'];
+  assert.deepEqual(C.choicesOf('Which one?\nA. Duration\nB. Convexity\nC. QLAC\nD. Risk\nExplanation: see the card.'), four);
+  assert.deepEqual(C.choicesOf('Which one? (a) Duration (b) Convexity (c) QLAC (d) Risk'), four);
+  assert.deepEqual(C.choicesOf('The best word is:\r\n\r\nDuration\r\nConvexity\r\nQLAC\r\nRisk'), four);
+  assert.deepEqual(C.choicesOf('She has a hepatitis A. infection and two bonds. What now?'), []);
+  assert.deepEqual(C.choicesOf('Facts:\nAge 40\nTwo children\nOne house\nWhat should she do first?'), []);
+  assert.deepEqual(C.choicesOf(''), []);
+});
+
+test('a question pasted with its choices leads with the card about one choice, not a section that lists them all (Dec 26)', () => {
+  const docs = [
+    { id: 'list', type: 'reader', title: 'Bias overview', text: 'Investors show many habits: herding, anchoring, framing and endowment. An investor sticks to numbers seen first.' },
+    { id: 'anch', type: 'card', title: 'Anchoring', text: 'What does an investor with this habit do? \u2014 Sticks to the first price seen.' },
+    { id: 'herd', type: 'card', title: 'Herding', text: 'What does a follower do? \u2014 Copies the crowd.' },
+    { id: 'frame', type: 'card', title: 'Framing', text: 'Why does wording matter? \u2014 The same facts sound different.' },
+  ].concat(DOCS), ix = C.buildIndex(docs);
+  const q = 'An investor sticks to the first price he saw and will not sell for less. Which habit is this?\nA. Herding\nB. Anchoring\nC. Framing\nD. Endowment';
+  const kt = C.keyTerms(ix, q, 10), first = (terms) => C.search(ix, { terms }, { paste: true }).hits[0].doc.id;
+  assert.equal(first(kt), 'anch');
+  assert.equal(first(kt.map(({ choices, ...k }) => k)), 'list', 'without the choices the long list led');
+  const lift = (terms, id) => C.search(ix, { terms }, { paste: true }).hits.find((h) => h.doc.id === id);
+  assert.ok(!(lift(kt.filter((k) => k.t !== 'herd'), 'herd') || {}).cov, 'dropping its chip switches a choice off');
+  assert.ok(C.keyTerms(ix, q.replace(/\n[\s\S]*/, ''), 10).every((k) => !k.choices), 'no choices, nothing changes');
+  assert.ok(C.keyTerms(ix, 'What does the investor in this story pay in total for all of it?\nA. $1,000\nB. $1,300\nC. $2,000', 10).every((k) => !k.choices), 'numbers name nothing');
+});

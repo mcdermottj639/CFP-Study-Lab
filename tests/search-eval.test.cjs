@@ -7,9 +7,10 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 46, top3: 52, top5: 55, mrr: 0.879, keyTerms: 133 }; // Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const FLOOR = { top1: 49, top3: 55, top5: 58, mrr: 0.885, keyTerms: 142 }; // Dec 26: 59 cases (3 new, pasted with their choices, 1st on the old code too; the 56 older ones hold 46/52/55, 0.879, 133/141). Before that: Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
 const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
 const SFLOOR = { shown: 0.74, labels: 0 }; // snippets under the first five results of every pasted case: share of matched terms on screen, and how many stop at a bare label (Dec 25; before: 0.571 and 49)
+const BFLOOR = { top1: 11, top3: 34, top5: 38 }; // the app's own questions pasted with their choices, 46 of them (Dec 26; before: 4 / 22 / 25)
 const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
 class Local extends ResourceLoader {
@@ -28,6 +29,7 @@ async function appIndex() {
   await new Promise((r) => dom.window.addEventListener('load', () => setTimeout(r, 30)));
   const w = dom.window; w.eval('CFPSearch._index()'); await w.eval('CFPSearch._ready()'); await new Promise((r) => setTimeout(r, 150));
   const docs = JSON.parse(w.eval('JSON.stringify(CFPSearch._index().entries.map(function(e){return e.doc}))'));
+  docs.bank = JSON.parse(w.eval('JSON.stringify(MCQ.map(function(q){return{q:q.q,o:q.o,a:q.a}}))'));
   w.close(); return docs;
 }
 async function score() {
@@ -74,6 +76,19 @@ async function score() {
       o.rows.push({ id: c.id, rank: rank || null, terms: kt.map((k) => k.w).join(', '), notes: (docs.some(hit) ? '' : 'NO TARGET IN THE APP') + (story.length ? ' story words: ' + story.join(', ') : '') + (lead ? '' : ' other chip first') });
     }
   }
+  // The app's own questions pasted WITH their choices, when the right choice is a title in the material and the question
+  // does not say it: the place of the first card, reader, formula or cheat sheet titled with that choice. The question
+  // itself does not count. Nothing is copied here: the questions are read from the app.
+  const b = out.bank = { n: 0, top1: 0, top3: 0, top5: 0 }, key = (t) => toks(t).join(' ');
+  docs.bank.forEach((m, i) => {
+    const q = C.plain(m.q), o = (m.o || []).map(C.plain), right = o[m.a] || '', k = key(right.replace(/\(.*?\)/g, ''));
+    const named = (e) => e.doc.type !== 'mcq' && e.named[k];
+    if (q.length < 50 || !k || toks(right).length > 5 || key(q).includes(k) || !ix.entries.some(named)) return;
+    const text = q + '\n' + o.map((x, j) => 'ABCDEF'[j] + '. ' + x).join('\n');
+    const r = C.search(ix, { terms: C.keyTerms(ix, text, 10) }, { paste: true, typeWeight: C.typeWeight(C.pasteKind(text)) });
+    const rank = r.hits.filter((h) => h.doc.id !== 'q' + i).findIndex((h) => named(h.e)) + 1;
+    b.n++; if (rank === 1) b.top1++; if (rank && rank <= 3) b.top3++; if (rank && rank <= 5) b.top5++;
+  });
   return out;
 }
 
@@ -82,6 +97,7 @@ if (process.argv.includes('--score')) {
     s.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + '\t' + r.terms + (r.notes ? '\t!! ' + r.notes : '')));
     s.typed.rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + (r.notes ? '\t!! ' + r.notes : '')));
     ['asks', 'asksFresh'].forEach((k) => { s[k].rows.forEach((r) => console.log((r.rank || '--') + '\t' + r.id + '\t' + r.terms + (r.notes ? '\t!! ' + r.notes : ''))); console.log('SEARCH-EVAL-' + k.toUpperCase() + ' ' + JSON.stringify({ n: s[k].n, first: s[k].first, clean: s[k].clean, lead: s[k].lead, floor: AFLOOR[k] })); });
+    console.log('SEARCH-EVAL-CHOICES ' + JSON.stringify({ ...s.bank, floor: BFLOOR }));
     console.log('SEARCH-EVAL-SNIPPETS ' + JSON.stringify({ ...s.snip, floor: SFLOOR }));
     console.log('SEARCH-EVAL-TYPED ' + JSON.stringify({ n: s.typed.n, top1: s.typed.top1, top3: s.typed.top3, mrr: s.typed.mrr, floor: TFLOOR }));
     console.log('SEARCH-EVAL ' + JSON.stringify({ n: s.n, docs: s.docs, top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms + '/' + s.keyTermChecks, floor: FLOOR }));
@@ -90,11 +106,12 @@ if (process.argv.includes('--score')) {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 56, 'cases are only ever added');
+    assert.ok(s.n >= 59, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));
     assert.ok(s.snip.shown >= SFLOOR.shown && s.snip.labels <= SFLOOR.labels, 'snippets fell below ' + JSON.stringify(SFLOOR) + ': ' + JSON.stringify(s.snip));
+    ['top1', 'top3', 'top5'].forEach((k) => assert.ok(s.bank[k] >= BFLOOR[k], 'questions with choices, ' + k + ' fell below ' + BFLOOR[k] + ': ' + JSON.stringify(s.bank)));
     assert.ok(s.typed.n >= 24, 'typed cases are only ever added');
     assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
     ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
