@@ -508,16 +508,40 @@
   }
   // The choices the material knows: a title, or words that some of it (at most 5%) uses side by side. Numbers and
   // whole-sentence choices are left out. "HSA (Health Savings Account)" counts under either name.
+  // A choice worded a little differently counts by the longest part of it the material knows ("disability waiver of
+  // premium rider" is the waiver of premium, "the debt snowball approach" the debt snowball). That part must carry at
+  // least half of the choice's weight and belong to no other choice; one word alone must be rare (at most 3%).
+  // Search lab, Dec 27 2026: a share of 0.4 scores the same, 0.6 and 0.7 less.
   function knownChoices(ix, text) {
-    var seen = Object.create(null), out = [];
-    choicesOf(text).forEach(function (c) {
+    var seen = Object.create(null), out = [], left = [], most = ix.n * 0.05, edf = ix.edf || ix.df;
+    function known(t) {
+      var k = t.join(' '); if (ix.names[k] && ix.names[k].w) return true;
+      var n = usedTogether(ix, t); return n > 0 && n <= most;
+    }
+    function add(t) { var k = t.join(' '); if (!seen[k]) { seen[k] = 1; out.push({ k: k, t: t }); } }
+    function weight(t) { return t.reduce(function (a, x) { return a + idf(ix, x); }, 0); }
+    var all = choicesOf(text).map(function (c) {
       var b = /^(.*?)\(([^)]*)\)(.*)$/.exec(c);
-      (b ? [b[1] + b[3], b[2]] : [c]).some(function (f) {
-        var t = tokens(f).map(function (x) { return x.t; }), k = t.join(' ');
-        if (!t.length || t.length > 5 || seen[k]) return false;
-        if (!(ix.names[k] && ix.names[k].w)) { var n = usedTogether(ix, t); if (!n || n > ix.n * 0.05) return false; }
-        seen[k] = 1; out.push({ k: k, t: t }); return true;
-      });
+      return (b ? [b[1] + b[3], b[2]] : [c]).map(function (f) { return tokens(f).map(function (x) { return x.t; }); })
+        .filter(function (t) { return t.length && t.length <= 5; });
+    });
+    function shared(part) {
+      var p = ' ' + part.join(' ') + ' ';
+      return all.filter(function (forms) { return forms.some(function (t) { return (' ' + t.join(' ') + ' ').indexOf(p) >= 0; }); }).length > 1;
+    }
+    all.forEach(function (forms) {
+      var whole = forms.filter(known)[0];
+      if (whole) add(whole); else if (forms[0]) left.push(forms[0]);
+    });
+    left.forEach(function (t) {
+      var sum = weight(t), best = null;
+      for (var n = t.length - 1; n > 0 && !best; n--) for (var i = 0; i + n <= t.length; i++) {
+        var part = t.slice(i, i + n), sh = weight(part) / sum;
+        if (sh < 0.5 || (best && best.sh >= sh)) continue;
+        if (n === 1 && (/\d/.test(part[0]) || !(edf[part[0]] <= ix.n * 0.03))) continue;
+        if (!shared(part) && known(part)) best = { t: part, sh: sh };
+      }
+      if (best) add(best.t);
     });
     return out.length > 1 ? out : [];
   }

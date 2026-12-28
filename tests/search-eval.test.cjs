@@ -7,10 +7,11 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 49, top3: 55, top5: 58, mrr: 0.885, keyTerms: 142 }; // Dec 26: 59 cases (3 new, pasted with their choices, 1st on the old code too; the 56 older ones hold 46/52/55, 0.879, 133/141). Before that: Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const FLOOR = { top1: 51, top3: 57, top5: 60, mrr: 0.876, keyTerms: 145 }; // Dec 27: 62 cases (3 new, choices worded unlike the material: 1st, 1st, 11th; old code on the 62: 49/56/59, 0.850). The 59 older cases keep their own floors in OLDER. Before that: Dec 26: 59 cases (3 new, pasted with their choices, 1st on the old code too; the 56 older ones hold 46/52/55, 0.879, 133/141). Before that: Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const OLDER = { n: 59, top1: 49, top3: 55, top5: 58, mrr: 0.885, keyTerms: 142, shown: 0.74 }; // the first 59 cases on their own: adding cases never loosens these
 const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
-const SFLOOR = { shown: 0.74, labels: 0 }; // snippets under the first five results of every pasted case: share of matched terms on screen, and how many stop at a bare label (Dec 25; before: 0.571 and 49)
-const BFLOOR = { top1: 11, top3: 34, top5: 38 }; // the app's own questions pasted with their choices, 46 of them (Dec 26; before: 4 / 22 / 25)
+const SFLOOR = { shown: 0.738, labels: 0 }; // Dec 27: 62 cases; the 59 older ones still hold 0.741 (floor in OLDER), the new ones show short cards that share few words with the question. Meaning: snippets under the first five results of every pasted case: share of matched terms on screen, and how many stop at a bare label (Dec 25; before: 0.571 and 49)
+const BFLOOR = { top1: 13, top3: 35, top5: 39 }; // the app's own questions pasted with their choices, 46 of them (Dec 27; Dec 26: 11 / 34 / 38; before: 4 / 22 / 25)
 const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
 class Local extends ResourceLoader {
@@ -35,7 +36,7 @@ async function appIndex() {
 async function score() {
   const C = require(path.join(root, 'cfp-search-core.js')), docs = await appIndex(), ix = C.buildIndex(docs);
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')).cases;
-  const out = { n: cases.length, docs: docs.length, top1: 0, top3: 0, top5: 0, mrr: 0, keyTerms: 0, keyTermChecks: 0, rows: [], snip: { n: 0, shown: 0, labels: 0 } };
+  const out = { n: cases.length, docs: docs.length, top1: 0, top3: 0, top5: 0, mrr: 0, keyTerms: 0, keyTermChecks: 0, rows: [], snip: { n: 0, shown: 0, labels: 0 }, older: null };
   for (const c of cases) {
     const re = new RegExp(c.want, 'i'), hit = (d) => (!c.type || d.type === c.type) && re.test(d.title + ' ' + C.plain(d.text));
     const terms = C.keyTerms(ix, c.q, 10), ts = terms.flatMap((x) => x.phrase || [x.t]), notes = [];
@@ -49,9 +50,11 @@ async function score() {
     if (rank === 1) out.top1++; if (rank && rank <= 3) out.top3++; if (rank && rank <= 5) out.top5++; if (rank) out.mrr += 1 / rank;
     (c.has || []).forEach((w) => { out.keyTermChecks++; const t = (C.tokens(w)[0] || {}).t || C.stem(w); if (ts.includes(t)) out.keyTerms++; else notes.push('missing ' + w); });
     (c.not || []).forEach((w) => { out.keyTermChecks++; if (!ts.includes(C.stem(w)) && !ts.includes(w)) out.keyTerms++; else notes.push('kept ' + w); });
+    if (out.rows.length === OLDER.n - 1) out.older = { top1: out.top1, top3: out.top3, top5: out.top5, mrr: out.mrr, keyTerms: out.keyTerms, shown: out.snip.shown, sn: out.snip.n };
     out.rows.push({ id: c.id, rank: rank || null, terms: ts.join(' '), top: r.hits[0] ? r.hits[0].doc.type + ' | ' + r.hits[0].doc.title : '', notes: notes.join('; ') });
   }
   out.mrr = Math.round(out.mrr / out.n * 1000) / 1000;
+  Object.assign(out.older, { mrr: Math.round(out.older.mrr / OLDER.n * 1000) / 1000, shown: Math.round(out.older.shown / out.older.sn * 1000) / 1000 });
   out.snip.shown = Math.round(out.snip.shown / out.snip.n * 1000) / 1000;
   // Typed short searches: the app's typed path (every word required, number words optional), concept weights.
   const typed = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'search-eval.json'), 'utf8')).typed || [];
@@ -100,16 +103,18 @@ if (process.argv.includes('--score')) {
     console.log('SEARCH-EVAL-CHOICES ' + JSON.stringify({ ...s.bank, floor: BFLOOR }));
     console.log('SEARCH-EVAL-SNIPPETS ' + JSON.stringify({ ...s.snip, floor: SFLOOR }));
     console.log('SEARCH-EVAL-TYPED ' + JSON.stringify({ n: s.typed.n, top1: s.typed.top1, top3: s.typed.top3, mrr: s.typed.mrr, floor: TFLOOR }));
+    console.log('SEARCH-EVAL-OLDER ' + JSON.stringify({ ...s.older, floor: OLDER }));
     console.log('SEARCH-EVAL ' + JSON.stringify({ n: s.n, docs: s.docs, top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms + '/' + s.keyTermChecks, floor: FLOOR }));
   });
 } else {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 59, 'cases are only ever added');
+    assert.ok(s.n >= 62, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));
+    ['top1', 'top3', 'top5', 'mrr', 'keyTerms', 'shown'].forEach((k) => assert.ok(s.older[k] >= OLDER[k], 'the first 59 cases, ' + k + ' fell below ' + OLDER[k] + ': ' + JSON.stringify(s.older)));
     assert.ok(s.snip.shown >= SFLOOR.shown && s.snip.labels <= SFLOOR.labels, 'snippets fell below ' + JSON.stringify(SFLOOR) + ': ' + JSON.stringify(s.snip));
     ['top1', 'top3', 'top5'].forEach((k) => assert.ok(s.bank[k] >= BFLOOR[k], 'questions with choices, ' + k + ' fell below ' + BFLOOR[k] + ': ' + JSON.stringify(s.bank)));
     assert.ok(s.typed.n >= 24, 'typed cases are only ever added');

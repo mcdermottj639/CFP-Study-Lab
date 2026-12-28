@@ -386,3 +386,17 @@ test('a question pasted with its choices leads with the card about one choice, n
   assert.ok(C.keyTerms(ix, q.replace(/\n[\s\S]*/, ''), 10).every((k) => !k.choices), 'no choices, nothing changes');
   assert.ok(C.keyTerms(ix, 'What does the investor in this story pay in total for all of it?\nA. $1,000\nB. $1,300\nC. $2,000', 10).every((k) => !k.choices), 'numbers name nothing');
 });
+
+test('a choice worded a little differently counts by the part the material knows (Dec 27)', () => {
+  const docs = [
+    { id: 'list', type: 'reader', title: 'Policy riders', text: 'Riders and options an insured may add: waiver of premium, guaranteed insurability, accidental death. A disabled insured keeps the policy.' },
+    { id: 'wop', type: 'card', title: 'Waiver of premium', text: 'What happens to the bill? \u2014 A disabled insured stops paying.' },
+    { id: 'gio', type: 'card', title: 'Guaranteed insurability', text: 'What may be bought later? \u2014 More cover, no exam.' },
+    { id: 'snow', type: 'card', title: 'Debt payoff methods', text: 'What is the snowball? \u2014 Smallest balance first.' },
+  ].concat(DOCS), ix = C.buildIndex(docs);
+  const known = (opts) => (C.keyTerms(ix, 'A disabled insured stops paying and keeps the policy. Which one is this?\n' + opts.map((o, i) => 'ABCD'[i] + '. ' + o).join('\n'), 10)[0].choices || []).map((c) => c.k);
+  const wop = C.tokens('waiver of premium').map((x) => x.t).join(' '), gio = C.tokens('guaranteed insurability').map((x) => x.t).join(' ');
+  assert.deepEqual(known(['Waiver of premium', 'Guaranteed insurability']), [wop, gio], 'exact titles, as before');
+  assert.deepEqual(known(['Waiver of premium rider', 'Guaranteed insurability rider']), [wop, gio], 'a kind word at the end does not hide the title');
+  assert.deepEqual(known(['Waiver of premium for a child', 'Waiver of premium for a spouse']), [], 'a part two choices share tells them apart from nothing');
+});

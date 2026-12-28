@@ -10,7 +10,7 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 - Yardstick cases are ORIGINAL wording. Never copy Kaplan, textbook or Jack's pasted question text into this public repo.
 - `FLOOR` in the test only goes up.
 
-## Scorecard (pasted questions; 59 cases since Dec 26, 1,914 indexed items)
+## Scorecard (pasted questions; 62 cases since Dec 27, 1,914 indexed items)
 | Build | Top 1 | Top 3 | Top 5 (Best match) | MRR | Key-term checks |
 |---|---|---|---|---|---|
 | v2.119.0 (before) | 27 | 28 | 28 | 0.948 | 21/35 |
@@ -33,6 +33,8 @@ Yardstick: `tests/fixtures/search-eval.json` scored by `tests/search-eval.test.c
 | night 10 (Dec 25): old code, 56 cases (new baseline) | 44 | 49 | 54 | 0.852 | 133/141 |
 | night 10 (Dec 25): a long section counts by its best 60-word passage | 46 | 52 | 55 | 0.879 | 133/141 |
 | night 11 (Dec 26): 59 cases (new baseline; old and new code score the same here) | 49 | 55 | 58 | 0.885 | 142/150 |
+| night 12 (Dec 27): old code, 62 cases (new baseline) | 49 | 56 | 59 | 0.850 | 145/156 |
+| night 12 (Dec 27): a choice worded unlike its title counts by the part the material knows | 51 | 57 | 60 | 0.876 | 145/156 |
 
 Story questions that name their measure (new Dec 23; pass = right topic first / no story word among the key terms):
 | Build | Tuned on (10) | Fresh, first ten, scored once | Fresh, second ten, scored once |
@@ -46,6 +48,7 @@ Questions pasted WITH their answer choices (new Dec 26; the app's own 46 questio
 |---|---|---|---|
 | night 10 (Dec 25) | 4 | 22 | 25 |
 | night 11 (Dec 26): a result about one of the choices is lifted | 11 | 34 | 38 |
+| night 12 (Dec 27): choices worded a little differently count too | 13 | 35 | 39 |
 
 Typed short searches (18 cases Dec 17, 21 Dec 19, 24 since Dec 20; pass = top 3):
 | Build | Top 1 | Top 3 | MRR |
@@ -59,7 +62,7 @@ Typed short searches (18 cases Dec 17, 21 Dec 19, 24 since Dec 20; pass = top 3)
 | Dec 23 extra round: a typed digit is an optional number word | 21 | 24 | 0.931 |
 
 ## Best build so far
-Code: night 11 (Dec 26) = v2.126.0 (main, which holds night 10) + the lift for a result about one of the pasted choices, on `lab/search` only. Pasted, 59 cases: top 1 49, top 3 55, top 5 58, MRR 0.885, key terms 142/150 (the 56 older cases unchanged: 46/52/55, 0.879, 133/141). With choices, 46: 11/34/38. Typed, 24 cases: top 1 21, top 3 24/24, MRR 0.931. Story questions that name their measure: 10/10 and 20/20 right first. Snippets under the first five results: 74% of the matched terms on screen, none stops at a bare label.
+Code: night 12 (Dec 27) = v2.126.0 (main, which holds night 10) + the lift for a result about one of the pasted choices (night 11) + choices worded a little differently from their title (night 12), on `lab/search` only. Pasted, 62 cases: top 1 51, top 3 57, top 5 60, MRR 0.876, key terms 145/156 (the 59 older cases unchanged: 49/55/58, 0.885, 142/150). With choices, 46: 13/35/39. Typed, 24 cases: top 1 21, top 3 24/24, MRR 0.931. Story questions that name their measure: 10/10 and 20/20 right first. Snippets under the first five results: 74% of the matched terms on screen, none stops at a bare label.
 
 ## Backlog (highest value first)
 1. `fp512-major-medical` still 5th: two long readers and an off-topic case MCQ lead. Try matching the numbers' roles (deductible + coinsurance + MOOP all present). Coverage exponent is NOT the lever (Dec 16 sweep: 2 is best).
@@ -71,21 +74,36 @@ Code: night 11 (Dec 26) = v2.126.0 (main, which holds night 10) + the lift for a
 5. `fp511-loyalty` 2nd and `fp511-reg-z` 2nd: a reader on a neighbouring rule leads. An `mcq` lift in concept pastes is NOT the lever (Dec 17: 1.1-1.4 moved nothing; reader weight 1.0/1.05 moved nothing).
 6. Call risk (`fp513-call-risk`) 3rd. An alias redeem → call is NOT the lever (Dec 17: 3rd → 9th, "call" also means options). Try a two-word rule: "redeem" next to "issuer/bond".
 7. Done Dec 20 (`t-fp511-anchoring` 2nd → 1st). Open from the same family: `t-fp512-term-insurance` 2nd (a long-term care reader leads "term insurance") and `t-fp512-replacement-cost` 2nd (a wash-sale formula titled "replacement shares" leads).
-8. Done Dec 25: snippets show the passage with the most matched terms, scored in the yardstick (`SEARCH-EVAL-SNIPPETS`). Open: count the rarer matched words for more, so "spend / money / savings" does not decide the passage alone.
+8. Done Dec 25: snippets show the passage with the most matched terms, scored in the yardstick (`SEARCH-EVAL-SNIPPETS`). Open: count the rarer matched words for more, so "spend / money / savings" does not decide the passage alone. NOT the lever (Dec 27): a second passage behind "…" in the leftover room (74% -> 77-81% of the terms on screen, but it reads wrong: "Cash Surrender Value … Use CV to buy term" puts one option's meaning on another); cutting long sentences into finer pieces (no gain).
 9. Left out of FILLER on purpose (CFP meanings): act, five, kind, certain, fallen, paid (Dec 17: "paid" as filler dropped current-yield 2nd → 8th), start, put, series. The KEEPNEXT rule added Dec 17 (filler kept in front of its partner word) could later carry these the other way round.
-10. Grow the yardstick by up to 3 original pasted cases a night (59 now) and typed cases as gaps are found (24 now), spread across FP511/FP512/FP513.
+10. Grow the yardstick by up to 3 original pasted cases a night (62 now) and typed cases as gaps are found (24 now), spread across FP511/FP512/FP513.
 11. Everyday-word phrases ("conversion value", "future value", "replacement cost") now count when the question asks for them (Dec 23). They still lose every word when they appear only in the story. pv / fv / di / vl as shorthand are NOT the lever (Dec 19). Try: keep a too-common word when the index has the same word pair in a card or formula title.
 12. Done Dec 23: checked in a real browser at 390 and 960. The saved list repeated the phrase ("holding period return, holding, period, return"); it now lists what was typed. Highlights read well.
 13. `t-fp513-hpr` 3rd: two practice questions titled the same lead the definition card. The rarity-scaled title boost did not move it (Dec 20).
 14. Calc pastes whose question names the measure without "what is the" ("what yield", "what return") now count as calc. Still concept: "how many years", "what number of". Add only with fresh cases that need them.
 15. Client names outside the `FIRST` list still take a slot when two or more case items use them (Lena, Omar); single-use ones (Yusuf, Dmitri) went Dec 24. Try a rule instead of a longer list: a word capitalized mid-sentence in the paste and never lower-case in the material is a name. Checked Dec 24 (extra round), not built: 218 words fit, and beside the names sit Equifax, Experian, Nasdaq, Fitch, Morningstar, Russell, Wilshire, Ginnie/Fannie/Freddie/Sallie Mae, Kahneman, Tversky and Congress, which a question may be about. The rule needs a second signal that tells Omar from Equifax before it can be tried.
-16. Questions pasted with choices (new Dec 26). Open: a choice worded a little differently from its title is not recognized ("Disability waiver of premium rider", "Conservatism"); "yes" and "no" choices take a chip; an unfinished statement above bare number lines hides the measure it names. NOT the lever: key terms from the question alone, without the choices (the app's own questions gain, but 14 fresh ones fall 10/13/13 -> 8/11/11); lifting titles only (fresh first places 10 -> 8).
+16. Questions pasted with choices (new Dec 26). Done Dec 27: a choice worded a little differently from its title. Open: `fp513-worded-straddle` 11th (a story with prices where calls and puts are everywhere; "straddle" itself gets no chip); a card that explains several choices at once sits behind the reader section; "yes" and "no" choices take a chip; an unfinished statement above bare number lines hides the measure it names. NOT the lever: key terms from the question alone, without the choices (the app's own questions gain, but 14 fresh ones fall 10/13/13 -> 8/11/11); lifting titles only (fresh first places 10 -> 8); dropping the kind word the choices share ("rider", "approach") from the chips (Dec 27: held-out top 5 23 -> 21).
 
 ## Waiting on Jack (optional)
-- Say "ship the search lab" for night 11 (Dec 26: a question pasted with its answer choices finds the right card more often). Night 10 is live since v2.126.0.
+- Say "ship the search lab" for nights 11 and 12 (Dec 26 and 27: a question pasted with its answer choices finds the right card more often). Night 10 is live since v2.126.0.
 - In the app: 🔍 → 📝 Saved → Copy all for Claude, pasted into a Claude chat. That chat turns the weak topics into new ORIGINAL yardstick cases (never the pasted wording).
 
 ## Nightly log (newest first)
+### Dec 27 2026, night 12: answer choices worded a little differently from their title (kept)
+- Run 8:40-8:53 PM ET (scheduled). Reviewed: main `2830650` (v2.126.0 = night 10, live; unchanged since last night), lab `5b248d2`; nothing to merge. The attached clone was used (no `add_repo` tool). HQ notes read first: 2026-12-21 ANSWERED (this entry); 2026-12-24 saved-search review ANSWERED (no new eligible example). No newer note.
+- Before: tests 159/159; pasted 59: 49/55/58, MRR 0.885, key terms 142/150; with choices 46: 11/34/38; typed 21/24, 0.931; asks 10/10/10, 20/19/19.
+- Finding: last night's lift needs two choices written exactly as the material writes them. "Disability waiver of premium rider", "The debt snowball approach" or "The grace period provision" switched it off for the whole question.
+- Test sets: 28 fresh original questions with such choices, targets (the card on the right choice) written before the change; 14 to tune on, 14 scored once per build. Plus the app's own questions whose explanation names a title the question and the wrong choices do not, split odd/even.
+- Measured alone:
+  - A. An unknown choice counts by its longest part the material knows (at least half of its weight, shared with no other choice, a lone word in at most 3% of entries). Tuned on: 0/8/9 -> 2/10/12, MRR 0.300 -> 0.453. Unseen 14: 1/6/7 -> 1/9/10, 0.292 -> 0.359. App questions, right choice is a title (46): 11/34/38 -> 13/35/39; explanation names it, held out (52): 10/18/22 -> 11/19/23, tuned on (48): 5/14/18 both, MRR 0.239 -> 0.236. Shares of 0.4-0.5 score the same, 0.6-0.7 less. Kept.
+  - B. Drop the kind word the choices share from the chips: held-out top 5 23 -> 21. Rejected.
+  - C. "Morale" and "moral" as two words (they share a stem): one place lost, none gained, the same entries hold both. Rejected.
+  - D. Previews with a second passage: more terms on screen, but it can pin one option's meaning on another. Rejected (backlog 8).
+- Slipped with A: two of the 28 fresh ones by one place (elimination period 1st -> 2nd, parent loan 6th -> 7th).
+- Yardstick: +3 original pasted cases with reworded choices, old -> new code: `fp511-worded-negative-amortization` 7th -> 1st, `fp512-worded-extended-term` 3rd -> 1st, `fp513-worded-straddle` (calc-like story) 38th -> 11th. The first two topics were also in the tuning set, so they guard rather than prove.
+- FLOOR: raised for counts. MRR (0.885 -> 0.876) and the preview share (0.74 -> 0.738) are new baselines for 62 cases, because of the three added cases only. The 59 older cases now have their own check with every old floor (0.885 and 0.74 included), and they hold it. On the 62 the new code shows 73.8% of matched terms, the old 74.2%: the better card shares fewer words with the question.
+- After: tests 160/160 (`NODE_PATH=/tmp/jsd/node_modules node --test tests/*.test.cjs`; 1 new unit test, it fails on last night's code). Search time unchanged (4.6 ms here, was 4.7). `tests/duo-browser.cjs`: 58 checks ok, exit 0. INCOMPLETE: a physical phone; the search box inside a reader with a pasted question.
+- Nights in a row without a kept code change: 0. Next: backlog 16 (the straddle case), then 1. Owner: the lab. Waiting on Jack: "ship the search lab" for nights 11 and 12.
 ### Dec 26 2026, night 11: questions pasted with their answer choices (kept)
 - Run from 8:40 PM ET (scheduled). Reviewed: main `2830650` (v2.126.0 = night 10, live), lab `754ac45`; merged, one conflict in this file only ("Waiting on Jack", main's line taken). The attached clone was used (no `add_repo` tool). Open and left alone: draft #23. HQ notes read first: 2026-12-21 ANSWERED (this entry); 2026-12-24 saved-search review ANSWERED (no new eligible example).
 - Before: tests 157/157; pasted 56: 46/52/55, MRR 0.879, key terms 133/141; typed 21/24, 0.931; asks 10/10/10, 20/19/19.
