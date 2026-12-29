@@ -400,3 +400,18 @@ test('a choice worded a little differently counts by the part the material knows
   assert.deepEqual(known(['Waiver of premium rider', 'Guaranteed insurability rider']), [wop, gio], 'a kind word at the end does not hide the title');
   assert.deepEqual(known(['Waiver of premium for a child', 'Waiver of premium for a spouse']), [], 'a part two choices share tells them apart from nothing');
 });
+
+test('pasted: everyday adverbs take no key-term slot, but typed searches and break-even keep their words (Dec 28)', () => {
+  const docs = [{ id: 'never', type: 'card', title: 'Never events', text: 'What are they? \u2014 Errors that always count, still, whether or not they already happened; break-even too.' },
+    { id: 'even', type: 'card', title: 'Break-even point', text: 'When is it reached? \u2014 When the gain covers the premium, never before; even then it still depends.' }].concat(DOCS), ix = C.buildIndex(docs);
+  const kt = C.keyTerms(ix, 'She has never sold and still insists, whether or not it already happened, that the premium always covers the break-even point. Which one is it?', 10).map((x) => x.t);
+  ['never', 'still', 'whether', 'already', 'always'].forEach((w) => assert.ok(!kt.includes(C.stem(w)), w));
+  assert.ok(kt.includes('even'), 'break-even keeps its second half');
+  assert.equal(C.search(ix, 'never events').hits[0].doc.id, 'never', 'a typed search uses every word');
+});
+test('pasted: of two entries with the same matched words, length counts for more than in a typed search (Dec 28)', () => {
+  const pad = Array.from({ length: 200 }, (_, i) => 'pad' + String.fromCharCode(97 + i % 26) + String.fromCharCode(97 + (i / 26 | 0))).join(' ');
+  const docs = [{ id: 'short', type: 'reader', title: 'One', text: 'zebra quagga' }, { id: 'long', type: 'reader', title: 'Two', text: 'zebra quagga ' + pad }].concat(DOCS), ix = C.buildIndex(docs);
+  const gap = (paste) => { const h = C.search(ix, { terms: [{ t: 'zebra', w: 'zebra' }, { t: 'quagga', w: 'quagga' }] }, { paste }).hits, s = (id) => h.find((x) => x.doc.id === id).score; return s('short') / s('long'); };
+  assert.ok(gap(true) > gap(false) && gap(false) > 1);
+});
