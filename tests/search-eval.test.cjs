@@ -7,11 +7,11 @@
 const fs = require('node:fs'), path = require('node:path');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const FLOOR = { top1: 53, top3: 59, top5: 62, mrr: 0.867, keyTerms: 152 }; // Dec 28: 65 cases (3 new: 37th, 1st, 1st; old code on the 65: 53/59/62, 0.866, 151/166). MRR is a new baseline because of the 37th only; the first 62 hold 0.877 in OLDER. Before that: Dec 27: 62 cases (3 new, choices worded unlike the material: 1st, 1st, 11th; old code on the 62: 49/56/59, 0.850). The 59 older cases keep their own floors in OLDER. Before that: Dec 26: 59 cases (3 new, pasted with their choices, 1st on the old code too; the 56 older ones hold 46/52/55, 0.879, 133/141). Before that: Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
-const OLDER = [{ n: 59, top1: 49, top3: 55, top5: 58, mrr: 0.886, keyTerms: 142, shown: 0.74 }, { n: 62, top1: 51, top3: 57, top5: 60, mrr: 0.877, keyTerms: 145, shown: 0.738 }]; // the first 59 and the first 62 cases on their own: adding cases never loosens these
+const FLOOR = { top1: 54, top3: 60, top5: 64, mrr: 0.849, keyTerms: 160 }; // Dec 29: 68 cases (3 new: 1st, 9th, 4th, the same on the old code: 54/60/64, 0.849, 160/176). MRR is a new baseline because of the new cases only; the first 65 hold 0.867 in OLDER. Before that: Dec 28: 65 cases (3 new: 37th, 1st, 1st; old code on the 65: 53/59/62, 0.866, 151/166). MRR is a new baseline because of the 37th only; the first 62 hold 0.877 in OLDER. Before that: Dec 27: 62 cases (3 new, choices worded unlike the material: 1st, 1st, 11th; old code on the 62: 49/56/59, 0.850). The 59 older cases keep their own floors in OLDER. Before that: Dec 26: 59 cases (3 new, pasted with their choices, 1st on the old code too; the 56 older ones hold 46/52/55, 0.879, 133/141). Before that: Dec 25: 56 cases (3 new: 1st, 1st, 5th; old code on the 56: 44/49/54, 0.852); the 53 older cases go 43/48/52, 0.874 -> 44/50/52, 0.887. Dec 24: 53 cases (3 new: margin call 1st, stagflation 4th, morale hazard 4th; old code on the 53: 43/48/51, 0.872, 111/129); the 50 older cases hold 42/47/49, 0.897 and rise 105 -> 109 of 117 key terms. Earlier: Dec 23: 50 cases (3 new: weighted beta 1st, insurable interest 24th, future value 12th); the 47 older cases: 39/43/46, 0.882, 85/107 (were 39/42/45, 0.877, 83). Dec 23, evening: the topic a question names became the search, 40/44/47, 0.851, 92 -> these
+const OLDER = [{ n: 59, top1: 49, top3: 55, top5: 58, mrr: 0.886, keyTerms: 142, shown: 0.74 }, { n: 62, top1: 51, top3: 57, top5: 60, mrr: 0.877, keyTerms: 145, shown: 0.738 }, { n: 65, top1: 53, top3: 59, top5: 62, mrr: 0.867, keyTerms: 152, shown: 0.738 }]; // the first 59, 62 and 65 cases on their own: adding cases never loosens these
 const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
 const SFLOOR = { shown: 0.738, labels: 0 }; // Dec 27: 62 cases; the 59 older ones still hold 0.741 (floor in OLDER), the new ones show short cards that share few words with the question. Meaning: snippets under the first five results of every pasted case: share of matched terms on screen, and how many stop at a bare label (Dec 25; before: 0.571 and 49)
-const BFLOOR = { top1: 15, top3: 35, top5: 39 }; // the app's own questions pasted with their choices, 46 of them (Dec 27: 13 / 35 / 39; Dec 26: 11 / 34 / 38; before: 4 / 22 / 25)
+const BFLOOR = { top1: 16, top3: 36, top5: 39 }; // the app's own questions pasted with their choices, 46 of them (Dec 28: 15 / 35 / 39; Dec 27: 13 / 35 / 39; Dec 26: 11 / 34 / 38; before: 4 / 22 / 25)
 const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
 
 class Local extends ResourceLoader {
@@ -24,6 +24,8 @@ class Local extends ResourceLoader {
 }
 async function appIndex() {
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), { url: 'https://cfp.test/index.html', runScripts: 'dangerously', resources: new Local(), pretendToBeVisual: true, virtualConsole: new VirtualConsole(), beforeParse(w) {
+    // Formula entries carry random practice numbers, so a near tie could flip between two runs of the same code (Dec 29).
+    let seed = 1; w.Math.random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
     w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {};
     w.fetch = (u) => { const f = path.resolve(root, new URL(u, w.location.href).pathname.slice(1)); const ok = f.startsWith(root + path.sep) && fs.existsSync(f); return Promise.resolve({ ok, text: () => Promise.resolve(ok ? fs.readFileSync(f, 'utf8') : '') }); };
   } });
@@ -110,7 +112,7 @@ if (process.argv.includes('--score')) {
   const test = require('node:test'), assert = require('node:assert/strict');
   test('search yardstick: every wanted result exists and the scores hold their floors', async () => {
     const s = await score();
-    assert.ok(s.n >= 65, 'cases are only ever added');
+    assert.ok(s.n >= 68, 'cases are only ever added');
     assert.deepEqual(s.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each case must point at something the app really has');
     const line = JSON.stringify({ top1: s.top1, top3: s.top3, top5: s.top5, mrr: s.mrr, keyTerms: s.keyTerms });
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms'].forEach((k) => assert.ok(s[k] >= FLOOR[k], k + ' fell below its floor ' + FLOOR[k] + ': ' + line));

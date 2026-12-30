@@ -415,3 +415,12 @@ test('pasted: of two entries with the same matched words, length counts for more
   const gap = (paste) => { const h = C.search(ix, { terms: [{ t: 'zebra', w: 'zebra' }, { t: 'quagga', w: 'quagga' }] }, { paste }).hits, s = (id) => h.find((x) => x.doc.id === id).score; return s('short') / s('long'); };
   assert.ok(gap(true) > gap(false) && gap(false) > 1);
 });
+test('pasted: a card whose short front asks about the words beats one that only mentions them; a story front gets no lift (Dec 29)', () => {
+  const docs = [{ id: 'back', type: 'card', title: 'Alpha', text: 'What is it? \u2014 The zebra and the quagga.' }, { id: 'front', type: 'card', title: 'Alpha', text: 'What is the zebra quagga? \u2014 It is this one.' },
+    { id: 'story', type: 'card', title: 'Alpha', text: 'The zebra quagga walked past river, mountain, valley, forest, desert, island, harbor, village, castle? \u2014 It.' }].concat(DOCS), ix = C.buildIndex(docs);
+  const sc = (paste, type) => { const h = C.search(ix, { terms: [{ t: 'zebra', w: 'zebra' }, { t: 'quagga', w: 'quagga' }] }, { paste }).hits; return (id) => h.find((x) => x.doc.id === id).score; };
+  const p = sc(true), t = sc(false);
+  assert.ok(p('front') / p('back') > 1.3, 'the front counts in a paste');
+  assert.ok(p('story') <= p('back'), 'a front that tells a story does not');
+  assert.ok(Math.abs(t('front') / t('back') - 1) < 0.05, 'typed searches are unchanged');
+});

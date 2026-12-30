@@ -738,7 +738,8 @@
       // Paste: long sections pay a little more for their length (search lab, Dec 28 2026: 0.22-0.25 gain, 0.3 loses a first place).
       var lenNorm = 1 + (opts.paste ? 0.25 : 0.18) * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
-      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1);
+      var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1) *
+        (opts.paste && e.doc.type === 'card' && e.headN <= SHORTFRONT ? 1 + 0.5 * frontShare(e, groups, hits, totalW) : 1);
       res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, req: nReq, hits: hits });
     });
     var all = groups.length, partial = false;
@@ -784,6 +785,14 @@
       if (cur > best) best = cur;
     });
     return tot ? Math.min(1, best / tot) : 1;
+  }
+  // Pasted questions: a card whose front asks about the question's words is a better sign than one that only mentions them
+  // on its back, so it is lifted by the share of the key-term weight its title and front hold (up to 1.5x). Only short
+  // fronts count: a long one tells a story of its own. Search lab, Dec 29 2026: 0.4-0.5 gain, 0.6 loses a first place.
+  var SHORTFRONT = 10;
+  function frontShare(e, groups, hits, totalW) {
+    var got = 0; groups.forEach(function (g) { if (hits[g.t] && e.head[hits[g.t]]) got += g.w; });
+    return got / totalW;
   }
   function nearBonus(lists) {
     // smallest window covering one position from each list (lists are short; greedy is fine)
