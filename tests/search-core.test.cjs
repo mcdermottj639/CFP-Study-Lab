@@ -424,3 +424,15 @@ test('pasted: a card whose short front asks about the words beats one that only 
   assert.ok(p('story') <= p('back'), 'a front that tells a story does not');
   assert.ok(Math.abs(t('front') / t('back') - 1) < 0.05, 'typed searches are unchanged');
 });
+test('pasted: "kind of", a story\'s length in months or years and connectors take no key-term slot; like-kind, ten-year rule and typed words stay (Dec 30)', () => {
+  const docs = [{ id: 'k', type: 'card', title: 'Like-kind exchange', text: 'What kind of property? \u2014 Real property of like kind, held until another is found within six months; nothing else.' },
+    { id: 't', type: 'card', title: 'Ten-year rule', text: 'Who must use it? \u2014 An heir empties the account in ten years, although someone else may not.' }].concat(DOCS), ix = C.buildIndex(docs);
+  const kt = (q) => C.keyTerms(ix, q, 10).map((x) => x.t);
+  const a = kt('What kind of property may the heir pick within six months or ten years, until another account is found, although nothing else and someone else is held?');
+  ['kind', 'six', 'ten', 'until', 'another', 'although', 'nothing', 'someone', 'else'].forEach((w) => assert.ok(!a.includes(C.stem(w)), w));
+  assert.ok(a.includes('heir') && a.includes('account'));
+  assert.ok(C.tokens('a like-kind exchange', { paste: true }).some((x) => x.w === 'kind'), 'like-kind keeps its words');
+  assert.ok(C.tokens('the ten-year rule and the seven-pay test', { paste: true }).filter((x) => x.w === 'ten' || x.w === 'seven').length === 2);
+  assert.ok(C.tokens('within five years', { paste: true }).some((x) => x.w === 'five'), 'five stays');
+  assert.ok(C.tokens('what kind of property until six months').some((x) => x.w === 'until'), 'a typed search uses every word');
+});

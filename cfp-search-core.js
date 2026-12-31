@@ -22,7 +22,12 @@
   // Question-stem filler: dropped when a whole question is pasted (never from typed searches).
   var FILLER = toSet('following best describes describe describing statement statements true false correct incorrect accurate inaccurate answer answers option options choice choices regarding concerning except assume assuming assumed given based information client clients planner planners advisor would should could likely recommend recommended recommendation appropriate inappropriate consider considered considering following mr mrs ms dr year years old age aged currently current wants want wishes asked asks ask question questions situation scenario case concern concerned explain explains identify determine determined calculate calculated compute approximately approximate amount amounts following: which? i ii iii iv v vi a. b. c. d. none above below both only new better good owns owned section select selected statement following true? purchase? want? recently recent according accordingly calculation calculations respectively however therefore thus please note like know knows tell tells told say says said mention mentions mentioned indicate indicates indicated come comes came make makes made take takes took see had just must herself himself themselves happen happens happened since bought extra let rather comparing compare compares compared' +
     // Everyday adverbs and connectors (search lab, Dec 28 2026). Left out: even (break-even), entire (entire contract), back, put.
-    ' never ever every still often always away entirely far got hoped sure simply twice mostly ahead already whether instead');
+    ' never ever every still often always away entirely far got hoped sure simply twice mostly ahead already whether instead' +
+    // Connectors and pronouns like "all" and "if" (search lab, Dec 30 2026). Left out: even (above), several (it lost a choices case).
+    ' although though until till because unless whereas despite besides among throughout upon toward towards beyond behind across near another everyone everybody everything anyone anything someone somebody something nobody nothing enough whatever whenever whichever almost nearly quite perhaps maybe else otherwise meanwhile');
+  // Pasted: "what kind of policy" asks nothing about kinds, and "for six months" is how long the story ran. "Like-kind",
+  // "ten-year rule" and "seven-pay" keep their words. Five stays (search lab, Dec 30 2026: dropping it cost a top-3 place).
+  var KINDOF = toSet('kind kinds sort sorts'), SPANNUM = toSet('two three four six seven eight nine ten eleven twelve'), SPAN = toSet('hours days weeks months years');
   // A filler word stays when it is the first half of a CFP term (search lab, Dec 17 2026: "current yield" lost "current").
   var KEEPNEXT = { current: toSet('yield ratio asset liability') };
   // "7-pay" and "seven pay", "5-year" and "five year" are the same words (a digit joined to a word by a hyphen).
@@ -185,6 +190,7 @@
       if (!opts.index && ws[i] === 'george') continue;
       if (STOP[ws[i]] || STOP[t]) continue;
       if (opts.paste && (FILLER[ws[i]] || FILLER[t]) && !(KEEPNEXT[ws[i]] && KEEPNEXT[ws[i]][st[i + 1]])) continue;
+      if (opts.paste && ((KINDOF[ws[i]] && ws[i + 1] === 'of') || (SPANNUM[ws[i]] && SPAN[ws[i + 1]]))) continue;
       if (!/[a-z]/.test(t) && !opts.keepNumbers && !/^(401|403|457|529|1031|1035|2503|72|79|83|121|179|1244|6166|6013)$/.test(t)) continue;
       if (t.length < 2 && !ABBR_SET[t]) continue;
       out.push({ t: t, w: ws[i], i: i, n: 1 });
