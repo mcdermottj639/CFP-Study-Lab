@@ -160,6 +160,27 @@
     return '<div class="lab-due"><span><b>' + x.fsrsDue + '</b> flashcard' + (x.fsrsDue === 1 ? '' : 's') + ' due for review<span class="small muted"> · FSRS at ' + Math.round(c.target * 100) + '% recall, ' + x.seen + ' graded</span></span>' +
       (x.fsrsDue ? '<button type="button" class="btn ghost" data-lab="due">Review ' + x.fsrsDue + ' →</button>' : '') + '</div>';
   }
+  // Pace to the course deadline (S.courseDue.FP513), from the answers' own dates. Reads only.
+  function deadline() {
+    var s = saved(), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec((s && s.courseDue && s.courseDue[COURSE]) || '');
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59).getTime() : null;
+  }
+  function paceNow() {
+    if (!FC || !FC.pace) return null;
+    var dl = deadline(), now = Date.now(); if (!dl || dl <= now) return null;
+    var p = FC.pace(attempts(), now, keyLo(), loList().map(function (l) { return l.id; }), dl); if (!p.total) return null;
+    p.by = new Date(dl).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); p.window = Math.max(1, Math.round(p.span || 0));
+    return p;
+  }
+  function wk(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+  function paceHtml() {
+    var p = paceNow(); if (!p) return '';
+    if (!p.ok) return '<div class="lab-pace" id="labPace"><div class="small"><b>Pace to ' + esc(p.by) + ':</b> ' + esc(p.label) + '<span class="muted"> · ' + FC.PACE_MIN + ' quiz answers over 3 days unlock a projection · ' +
+      p.prof + ' of ' + p.total + ' objectives proficient now, all ' + p.total + ' needs ' + wk(p.needProf) + ' a week</span></div></div>';
+    return '<div class="lab-pace" id="labPace"><div class="lab-pt"><span class="lab-pn"><b>' + p.prof + '</b> → about <b>' + p.projProf + '</b></span><span>of ' + p.total + ' proficient by ' + esc(p.by) + '</span></div>' +
+      '<div class="lab-pt"><span class="lab-pn"><b>' + p.tried + '</b> → about <b>' + p.projTried + '</b></span><span>of ' + p.total + ' tried</span></div>' +
+      '<div class="small muted">At your last ' + p.window + ' days\' pace: ' + wk(p.profWk) + ' proficient a week (all ' + p.total + ' needs ' + wk(p.needProf) + ') · ' + p.days + ' days left · a straight-line estimate, off by about 4 objectives in the lab\'s simulation</div></div>';
+  }
   function forecastHtml() {
     var r = rows(), lr = loRows(), tr = trendRows(), measured = r.filter(function (x) { return x.ok; }).length, w = weakMeasured(r), target = w || FC.weakest(r), wr = r.filter(function (x) { return x.mod === w; })[0];
     var loMeasured = lr.filter(function (x) { return x.ok; }).length, wl = w ? weakLo(w, lr, r) : null, wt = tr.filter(function (x) { return x.mod === w; })[0];
@@ -175,7 +196,7 @@
         '<span class="lab-v">' + (x.ok && x.idle >= STALE ? '<span class="lab-idle" title="Last quiz answer ' + x.idle + ' days ago">' + x.idle + 'd ago</span> ' : '') + (d ? '<span class="lab-d ' + (t.delta > 0 ? 'up' : 'down') + '">' + d + '</span> ' : '') + esc(x.label) + '</span>' + bar(x) + '</summary>' + inner + '</details>';
     }).join('');
     return '<div class="sub">FP513 topic forecast · lab</div><div class="lab-head"><div class="lab-top">' + head + '</div>' +
-      (target ? '<button type="button" class="btn" data-lab="start" data-mod="' + target + '">' + (w ? 'Start on Module ' + w + (wl ? ' · ' + esc(wl.id) : '') : 'Start where I have least evidence · M' + target) + ' →</button>' : '') + '</div>' + dueHtml() +
+      (target ? '<button type="button" class="btn" data-lab="start" data-mod="' + target + '">' + (w ? 'Start on Module ' + w + (wl ? ' · ' + esc(wl.id) : '') : 'Start where I have least evidence · M' + target) + ' →</button>' : '') + '</div>' + dueHtml() + paceHtml() +
       '<div class="small muted" id="labCover">' + measured + ' of ' + r.length + ' modules measured · ' + loMeasured + ' of ' + lr.length + ' objectives · recent quiz answers count more · a practice estimate, not a pass probability</div>' +
       '<details class="lab-det"' + (detOpen ? ' open' : '') + '><summary>All ' + r.length + ' modules · tap one for its objectives</summary>' + list + '</details>';
   }
@@ -277,6 +298,8 @@
       try {
         if (m && m.ready !== false) {
           m.lab = studioLab();
+          var pc = paceNow();
+          if (pc) m.lab.pace = { ok: pc.ok, n: pc.n, total: pc.total, tried: pc.tried, prof: pc.prof, days: pc.days, by: pc.by, window: pc.window, needProf: +wk(pc.needProf), profWk: pc.ok ? +wk(pc.profWk) : null, projTried: pc.ok ? pc.projTried : null, projProf: pc.ok ? pc.projProf : null };
           if (m.lab.on && m.lab.weak && !m.active && !(m.focus && m.focus.picked) && !read(SEL_KEY, null)) {
             var id = m.lab.weak.lo;
             if (!id) { var first = loList().filter(function (x) { return x.mod === m.lab.weak.mod; })[0]; id = first ? first.id.replace(/^LO /, '') : null; }
@@ -340,6 +363,7 @@
     '#labForecast .lab-mod>summary{list-style:none;cursor:pointer;min-height:44px;font-weight:400}#labForecast .lab-mod>summary::-webkit-details-marker{display:none}' +
     '.lab-lo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:6px 0 6px 14px}.lab-lo .lab-n{white-space:normal}.lab-lo.weak .lab-n b{color:var(--bad,#b3402b)}.lab-none{padding:6px 0 8px 14px}' +
     '.lab-idle{color:var(--warn,#c98a1b);font-weight:600}.lab-d{font-weight:700}.lab-d.up{color:var(--good,#2e7d4f)}.lab-d.down{color:var(--bad,#b3402b)}' +
+    '.lab-pace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:2px 0 8px;padding:8px 0;border-top:1px solid var(--line,#e5d9c5)}.lab-pace>.small{grid-column:1/-1}.lab-pt{min-width:0}.lab-pt>span{display:block;font-size:12px;color:var(--muted,#7a6a58)}.lab-pt .lab-pn{font-size:14px;color:inherit}.lab-pn b{font-size:19px;font-variant-numeric:tabular-nums}' +
     '.lab-due{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:2px 0 8px;padding:8px 0;border-top:1px solid var(--line,#e5d9c5)}.lab-due>span{min-width:0;flex:1 1 180px}.lab-due .btn{min-height:44px}' +
     '.lab-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:7px 0;border-top:1px solid var(--line,#e5d9c5)}' +
     '.lab-mod.weak .lab-m{color:var(--bad,#b3402b)}.lab-m{font-weight:700}.lab-n{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -358,6 +382,6 @@
     var nav0 = window.CFPCoach.onNavigate;
     window.CFPCoach.onNavigate = function (t) { var o = nav0.apply(this, arguments); if (t === 'mobile') try { renderSettings(); } catch (e) {} return o; };
   }
-  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, questionWorkload: questionWorkload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, earlyRepeats: earlyRepeats, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
+  window.CFPLAB = { cfg: cfg, set: function (p) { setCfg(p); renderAll(); }, dueTest: dueTest, workload: workload, questionWorkload: questionWorkload, forecast: rows, forecastLO: loRows, trend: trendRows, weakest: weakMeasured, weakLo: weakLo, pace: paceNow, earlyRepeats: earlyRepeats, keyMod: keyMod, keyLo: keyLo, render: renderAll, cardInfo: function (i) { var c = cfg(); return F ? info('c' + i, read(FKEY, {}), c.target, today()) : null; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll); else renderAll();
 })();
