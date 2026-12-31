@@ -61,6 +61,41 @@
     return thin ? thin.id : null; // nothing measurable: start where there is least evidence
   }
   function coverage(rows) { return rows.filter(function (r) { return r.ok; }).length + ' / ' + rows.length; }
-  var api = { forecast: forecast, forecastLO: forecastLO, forecastBy: forecastBy, trend: trend, weakest: weakest, coverage: coverage, MIN: MIN, MIN_LO: MIN_LO, HALF: HALF, REPEAT: REPEAT, FADE: FADE, FADE_CAP: FADE_CAP, ANCHOR: ANCHOR };
+  // Pace to a deadline, from the answers' own dates. Same rules as the Today card: an objective is "tried" after one keyed
+  // quiz answer and "proficient" when 2+ different questions were answered right and the latest answer is right on 70%+ of
+  // the questions tried (it can drop back). Counts now and `window` days ago give objectives per week; the projection is a
+  // straight line to the deadline, capped at the total. Fewer than PACE_MIN answers in the window or under PACE_SPAN days
+  // of history -> "not enough data (n)". WINDOW was chosen on lab/sim-pace.cjs. Reads only; not a pass probability.
+  var WINDOW = 21, PACE_MIN = 8, PACE_SPAN = 3;
+  function countsAt(list, t, keyLo, ids) {
+    var per = {}, tried = 0, prof = 0; ids.forEach(function (g) { per[g] = { keys: {}, n: 0, ok: 0, latest: 0 }; });
+    list.forEach(function (a) {
+      if (a.ts > t) return; var p = per[loOf(a, keyLo)]; if (!p) return;
+      var k = p.keys[a.questionKey]; if (!k) { k = p.keys[a.questionKey] = { ever: false, last: false }; p.n++; }
+      if (a.correct && !k.ever) { k.ever = true; p.ok++; }
+      if (k.last !== !!a.correct) { p.latest += a.correct ? 1 : -1; k.last = !!a.correct; }
+    });
+    ids.forEach(function (g) { var p = per[g]; if (p.n) tried++; if (p.ok >= 2 && p.latest / p.n >= 0.7) prof++; });
+    return { tried: tried, prof: prof };
+  }
+  function pace(attempts, now, keyLo, los, deadline, o) {
+    o = o || {}; var ids = los || [], win = o.window || WINDOW, total = ids.length;
+    var list = (attempts || []).filter(function (a) { return a && a.mod === COURSE && a.src !== 'card' && a.ts && a.ts <= now && a.questionKey; }).sort(function (x, y) { return x.ts - y.ts; });
+    var cur = countsAt(list, now, keyLo, ids), first = list.length ? list[0].ts : now, span = Math.min(win, (now - first) / DAY);
+    var from = now - span * DAY, n = list.filter(function (a) { return a.ts >= from; }).length;
+    var left = deadline ? Math.max(0, (deadline - now) / DAY) : null;
+    var out = { total: total, tried: cur.tried, prof: cur.prof, n: n, days: left == null ? null : Math.floor(left), ok: false };
+    if (left != null && left > 0) { out.needTried = (total - cur.tried) / left * 7; out.needProf = (total - cur.prof) / left * 7; }
+    if (n < (o.min || PACE_MIN) || span < PACE_SPAN) { out.label = 'not enough data (' + n + ')'; return out; }
+    var old = span >= win ? countsAt(list, from, keyLo, ids) : { tried: 0, prof: 0 };
+    out.ok = true; out.span = span;
+    out.triedWk = Math.max(0, cur.tried - old.tried) / span * 7; out.profWk = Math.max(0, cur.prof - old.prof) / span * 7;
+    if (left != null) {
+      out.projTried = Math.min(total, Math.round(cur.tried + out.triedWk * left / 7));
+      out.projProf = Math.min(total, Math.round(cur.prof + out.profWk * left / 7));
+    }
+    return out;
+  }
+  var api = { pace: pace, WINDOW: WINDOW, PACE_MIN: PACE_MIN, forecast: forecast, forecastLO: forecastLO, forecastBy: forecastBy, trend: trend, weakest: weakest, coverage: coverage, MIN: MIN, MIN_LO: MIN_LO, HALF: HALF, REPEAT: REPEAT, FADE: FADE, FADE_CAP: FADE_CAP, ANCHOR: ANCHOR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FP513FORECAST = api;
 })(typeof window !== 'undefined' ? window : this);

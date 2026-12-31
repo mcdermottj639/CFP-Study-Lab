@@ -269,6 +269,21 @@ function today() {
             'warm',
           )
         : '') +
+      (d.lab?.pace
+        ? action(
+            'trend',
+            d.lab.pace.ok
+              ? 'Pace · about ' + homeNum(d.lab.pace.projProf) + ' of ' + homeNum(d.lab.pace.total) + ' proficient by ' + esc(d.lab.pace.by)
+              : 'Pace to ' + esc(d.lab.pace.by) + ' · not enough data (' + homeNum(d.lab.pace.n) + ')',
+            homeNum(d.lab.pace.prof) + ' now · ' +
+              (d.lab.pace.ok ? homeNum(d.lab.pace.profWk) + ' a week, ' : '') +
+              homeNum(d.lab.pace.needProf) + ' a week needed for all ' + homeNum(d.lab.pace.total) + ' · ' +
+              homeNum(d.lab.pace.days) + ' days left',
+            "native('dash')",
+            tag('Lab'),
+            'warm',
+          )
+        : '') +
       (weak
         ? action(
             'trend',
