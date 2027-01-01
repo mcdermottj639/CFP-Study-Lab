@@ -1,8 +1,12 @@
-# CFP Study Lab: release notes, v2.115.0 to v2.126.0
+# CFP Study Lab: release notes, v2.115.0 to v2.127.0
 
 > **ARCHIVE / REFERENCE — not default context.** Moved word for word from the repo-root `CLAUDE.md` (e14938f) on December 24, 2026. Where this text and the root `CLAUDE.md` disagree, the root page wins.
 
 > Open it when: you need to know why something is the way it is, or you touch the Duo layouts, Studio, Search or the saved questions. New release notes go at the top of this file. Search first (`grep -n "word" docs/claude/release-log.md`), then read those lines.
+
+### v2.127.0 — pace to the FP513 deadline (study lab)
+Jack, Dec 31 2026: "Ship it" for the CFP Study Lab. Read-only and always on; no study content, scoring or saved-progress change.
+- The Plan's forecast card and Studio's Today say how many of the 48 objectives his current pace reaches by the course deadline. Details: the Dec 25 line under "Study lab controls" below.
 
 ### v2.126.0 — long sections count by their best passage, better previews (search lab night 10)
 Jack, Dec 25 2026: "Ship the search lab". Search only: no study content, scoring or progress changes.
@@ -19,7 +23,7 @@ Jack, Dec 25 2026: "Ship the search lab". Search only: no study content, scoring
 - Settings → Study lab (`#labSettings`, both off by default, stored in `localStorage['cfp:lab:v1']`): "Start FP513 sessions on my weakest measured module" (wraps `CFPCoach.launch`; a hand-picked module/objective in `cfp:fp513-sel` wins) and "FSRS review dates for flashcards" + recall target. FSRS memory is `localStorage['cfp:lab:fsrs:v1']`; SM-2 `gradeCard` output is unchanged. The switch adds a `due` option to `#studySession`, handled in `flashcards.js` `buildDeck()` via `CFPLAB.dueTest()`.
 - Studio (Dec 20): `study-lab.js` wraps `StudyMetrics.snapshot()` to add a `lab` block (weakest measured module: numbers, ids and module name only) and a `labweak` action; `study-home.js` `today()` renders one "Weakest module" row from it. With the weakest-start switch on (no hand pick, no active session) the snapshot's `focus` follows the weakest module so the Studio headline matches the session.
 - Dec 23: Studio's Today prints the app version beside the date (snapshot `app: {version, test}`, read from the Backup & tools version line; "Test copy" anywhere but the live address) and carries the weakest measured module in the headline card. Third switch "No early repeats in coach sessions" (`cfg().fresh`, off by default): wraps `CFPCoachCore.rankQuestions` and `FP513COURSE.prioritize` so a question last answered right waits behind everything else until its review date; order only, nothing removed, nothing written.
-- Dec 25 (lab/study, not released): pace to the course deadline. `FP513FORECAST.pace()` counts objectives tried / proficient now and 21 days ago with the Today card's own rules (a test compares it with `FP513COURSE.loStatus()`), gives objectives per week and a straight-line projection to `S.courseDue.FP513`; under 8 answers or 3 days of history it says "not enough data (n)". Shown as `#labPace` in the forecast card and as a "Pace" row on Studio's Today (snapshot `lab.pace`, numbers and a date only). No deadline or a past one: no line. Window chosen on `lab/sim-pace.cjs`.
+- Dec 25 (released in v2.127.0): pace to the course deadline. `FP513FORECAST.pace()` counts objectives tried / proficient now and 21 days ago with the Today card's own rules (a test compares it with `FP513COURSE.loStatus()`), gives objectives per week and a straight-line projection to `S.courseDue.FP513`; under 8 answers or 3 days of history it says "not enough data (n)". Shown as `#labPace` in the forecast card and as a "Pace" row on Studio's Today (snapshot `lab.pace`, numbers and a date only). No deadline or a past one: no line. Window chosen on `lab/sim-pace.cjs`.
 - Simulators (models, not Jack's memory): `lab/sim-scheduler.cjs`, `lab/sim-forecast.cjs`, `lab/sim-sessions.cjs` (runs the real coach in jsdom; `--policies a,b` picks what to compare), `lab/sim-pace.cjs` (how far the pace projection lands from what the simulated learner reached). Layout check for the Studio pace row in Book and Top·bottom: `lab/check-pace-pose.cjs`.
 - Tests: `tests/study-lab.test.cjs` and `tests/fp513-forecast.test.cjs` (jsdom). Plan and log: `LAB-PLAN.md`.
 
