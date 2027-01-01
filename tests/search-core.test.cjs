@@ -436,3 +436,16 @@ test('pasted: "kind of", a story\'s length in months or years and connectors tak
   assert.ok(C.tokens('within five years', { paste: true }).some((x) => x.w === 'five'), 'five stays');
   assert.ok(C.tokens('what kind of property until six months').some((x) => x.w === 'until'), 'a typed search uses every word');
 });
+test('pasted: "what type of risk" does not hide the section that never says so; "what current yield" is still the topic (Dec 31)', () => {
+  const docs = [{ id: 'list', type: 'card', title: 'Type of risk', text: 'Name each type of risk. \u2014 Market, business, tax.' }, { id: 'list2', type: 'reader', title: 'Type of risk overview', text: 'Every type of risk on one page.' },
+    { id: 'fx', type: 'reader', title: 'Foreign shares', text: 'When the euro weakened against the dollar, the investor lost money on shares in Paris: that is currency risk.' },
+    { id: 'cy', type: 'card', title: 'Current yield', text: 'What is it? \u2014 The annual coupon over the price of the bond.' }].concat(DOCS), ix = C.buildIndex(docs);
+  const q = 'An investor sold her shares in Paris and lost money because the euro had weakened against the dollar. What type of risk does this show?';
+  const kt = C.keyTerms(ix, q, 10), ids = (t) => C.search(ix, { terms: t }, { paste: true }).hits.map((h) => h.doc.id);
+  assert.ok(C.topicOf(ix, q).member && kt[0].family && !kt.some((x) => x.phrase), 'the family is a hint, not the topic');
+  assert.ok(ids(kt).slice(0, 3).includes('fx') && ids(kt).includes('list'), 'both the section and the list of the family are found');
+  const off = kt.filter((x) => x.t !== 'risk' && x.t !== 'type');
+  assert.equal(ids(off)[0], 'fx', 'dropping the chips of the family switches the hint off');
+  assert.ok(C.keyTerms(ix, 'A dealer offers a bond with an annual coupon of 5% for $940. What current yield does it offer?', 10)[0].phrase, 'a measure stays the topic');
+  assert.ok(!C.topicOf(ix, 'The coupon is paid twice a year. What is the current yield?').member);
+});

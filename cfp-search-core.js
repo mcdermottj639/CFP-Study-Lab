@@ -318,6 +318,16 @@
   }
   // The sentences that ask something, last one first: a question mark, "Calculate ...", or an unfinished statement in
   // front of the answer choices ("Her total debt ratio is closest to:").
+  // "What type of risk does this show?" and "What emotional bias is this?" name the family and ask for the member: the
+  // answer is one risk, one bias, and the section that explains it may never say "type of risk". So the family's name
+  // does not decide alone (see byMember). "What current yield does it offer?" still names a measure, and so does a
+  // pasted question that wants a number. Search lab, Dec 31 2026.
+  var MEMBER = /\b(?:what|which)\s+(?:\w+\s+)?(?:types?|kinds?|sorts?|forms?|categor(?:y|ies)|class(?:es)?)\s+of\b/i;
+  var FAMILY = /\bwhat\s+(?!(?:is|are|was|were|will|would|does|do|did|should|could|might|must|happens?|happened)\b)/i;
+  var MEASURE = /\bwhat\s+(?:[\w-]+\s+){0,3}(?:returns?|rates?|yields?|prices?|values?|ratios?|percent(?:age)?|ranges?|payments?|premiums?|gains?|basis|amounts?|costs?|tax|income)\b/i;
+  function asksForMember(text, s) {
+    return MEMBER.test(s) || (FAMILY.test(s) && !/\bwhat (?:is|are|was|were)\b/i.test(s) && !MEASURE.test(s) && pasteKind(text) === 'concept');
+  }
   function askParts(text) {
     var stemText = String(text == null ? '' : text).split(/\n\s*(?:\(?a[.)])\s/i)[0];
     var all = plain(stemText).replace(/\b(Mr|Mrs|Ms|Dr|St|vs|Inc|Co|U\.S)\./g, '$1').match(/[^.!?]*(?:\.\d[^.!?]*)*[.!?]?/g) || [], out = [];
@@ -327,7 +337,7 @@
         /^(.+?)\s+(?:is|are|was|were|will be|would be|equals?)(?:\s+(?:closest|nearest|equal) to|\s+(?:approximately|about|most nearly))?\s*[:.]?\s*$/i.exec(x);
       if (/\b(?:called|known as|termed|named)\b/i.test(x)) continue;
       if (open) out.push({ np: open[1] });
-      else if (/\?\s*$/.test(x) || /^\s*(?:calculate|compute|determine|find|estimate)\b/i.test(x)) out.push({ np: wanted(x), using: (/^\s*(?:using|under|applying|according to|based on|by)\s+([^,]+),/i.exec(x) || [])[1] });
+      else if (/\?\s*$/.test(x) || /^\s*(?:calculate|compute|determine|find|estimate)\b/i.test(x)) out.push({ np: wanted(x), member: asksForMember(text, x), using: (/^\s*(?:using|under|applying|according to|based on|by)\s+([^,]+),/i.exec(x) || [])[1] });
     }
     return out;
   }
@@ -387,6 +397,7 @@
     // "coefficient of determination", "rule of 72": the name itself holds the preposition
     function across(runs, plus) { if (runs[1] && /^(?:of|to|on|in|for)$/.test(runs[1].prep)) consider(runs[0].toks.concat(runs[1].toks), plus, { toks: runs[0].toks.concat(runs[1].toks), seg: runs[0].seg, ws: runs[0].ws }); }
     for (var q = 0; q < parts.length && !best; q++) {
+      var member = parts[q].member;
       var runs = phraseRuns(parts[q].np), first = runs[0];
       if (first) {
         windows(first, 1);
@@ -413,7 +424,7 @@
         });
       }
     }
-    return best && { t: best.t, w: label(best) };
+    return best && { t: best.t, w: label(best), member: !!member };
   }
   // The topic as the person typed it: "Jensen's alpha", "after-tax return", "debt to income ratio".
   function label(b) {
@@ -580,7 +591,8 @@
   // opts.words: only single words, without the topic the question names (its chip was dropped).
   function keyTerms(ix, text, max, opts) {
     max = max || 10;
-    var topic = topicOf(ix, text), inTopic = Object.create(null);
+    var topic = topicOf(ix, text), family = null, inTopic = Object.create(null);
+    if (topic && topic.member) { family = topic; topic = null; }
     if (topic) topic.t.concat(tokens(topic.w, { index: 1 }).map(function (x) { return x.t; })).forEach(function (t) { inTopic[t] = 1; });
     var toks = tokens(text, { paste: true }), agg = Object.create(null), order = [], ci = capInfo(text);
     var edf = ix.edf || ix.df, satN = Math.log(1 + 12);
@@ -622,13 +634,17 @@
     // word ("garage", "cousin"): it loses its chip, and nothing takes its place.
     var solid = top.filter(function (a) { return a.e > 1 || (ix.hdf && ix.hdf[a.ref]) || a.abbr || /\d/.test(a.t) || asked[a.t]; });
     if (solid.length >= 3) top = solid;
+    // As with a named topic, everyday words take no chip here either.
+    if (family) { solid = top.filter(function (x) { return !EVERYDAY[x.w]; }); if (solid.length >= 3) top = solid; }
     ask.chips = top.filter(function (a) { return asked[a.t]; }).length;
     var choices = knownChoices(ix, text), kept = Object.create(null); top.forEach(function (a) { kept[a.t] = 1; });
     choices.forEach(function (c) { c.chips = c.t.filter(function (t) { return kept[t]; }); });
+    if (family) family.chips = family.t.filter(function (t) { return kept[t]; });
     return top.map(function (a) {
       var o = { t: a.t, w: a.w, abbr: a.abbr, imp: Math.round(a.score * 1000) / 1000 };
       if (asked[a.t]) o.ask = ask;
       if (choices.length) o.choices = choices;
+      if (family) o.family = family;
       return o;
     });
   }
@@ -755,7 +771,20 @@
       if (full.length) res = full; else partial = true;
     }
     res.sort(function (a, b) { return b.score - a.score; });
+    // Dropping a chip that the family's name holds switches this off.
+    if (opts.paste && terms[0].family && holdsAll(on, terms[0].family.chips)) res = byMember(ix, terms, res, opts);
     return { hits: res, terms: terms, groups: groups, partial: partial };
+  }
+  // A question that asks for one member of a family ("what type of risk"): the order its own words give and the order the
+  // family's name gives are merged by place, so a result that leads either list is near the top. The question's
+  // own words count double. Search lab, Dec 31 2026: K 1-8 and W 0.5-2 score about the same.
+  function byMember(ix, terms, res, opts) {
+    var f = terms[0].family, lead = { t: f.t.join(' '), w: f.w, phrase: f.t }, place = Object.create(null), K = 3, W = 0.5;
+    var rest = terms.filter(function (x) { return f.t.indexOf(x.t) < 0; }).map(function (x) { return { t: x.t, w: x.w }; });
+    searchTopic(ix, lead, [lead].concat(rest), opts).hits.forEach(function (h, i) { place[h.doc.id] = W / (K + i); });
+    var key = res.map(function (h, i) { return { h: h, s: 1 / (K + i) + (place[h.doc.id] || 0), i: i }; });
+    key.sort(function (a, b) { return b.s - a.s || a.i - b.i; });
+    return key.map(function (x) { x.h.score = x.s; return x.h; });
   }
   // The topic decides: its results come in the order a typed search for it gives, and the other key terms only settle
   // which of them comes first. n counts chips, so the badge matches what is on screen.
