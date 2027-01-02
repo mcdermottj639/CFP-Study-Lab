@@ -12,7 +12,7 @@ const OLDER = [{ n: 59, top1: 49, top3: 55, top5: 58, mrr: 0.886, keyTerms: 143,
 const AFLOOR = { asks: { first: 10, clean: 10, lead: 10 }, asksFresh: { first: 20, clean: 19, lead: 19 } }; // questions that name what they ask for (Dec 23)
 const SFLOOR = { shown: 0.734, labels: 0 }; // Dec 31: 74 cases, 0.734 on the old code too; the first 71 keep 0.736 in OLDER. Before that: Dec 30: 71 cases. The first 68 rose 0.740 -> 0.742 and keep 0.738 in OLDER; on the 3 new ones other results lead now and show less (all 71: 0.741 on the old code). Before that: Dec 27: 62 cases; the 59 older ones still hold 0.741 (floor in OLDER), the new ones show short cards that share few words with the question. Meaning: snippets under the first five results of every pasted case: share of matched terms on screen, and how many stop at a bare label (Dec 25; before: 0.571 and 49)
 const BFLOOR = { top1: 17, top3: 36, top5: 39 }; // the app's own questions pasted with their choices, 46 of them (Dec 29: 16 / 36 / 39; Dec 28: 15 / 35 / 39; Dec 27: 13 / 35 / 39; Dec 26: 11 / 34 / 38; before: 4 / 22 / 25)
-const TFLOOR = { top1: 21, top3: 24, mrr: 0.931 }; // typed short searches (24 cases since Dec 20)
+const TFLOOR = { top1: 24, top3: 27, mrr: 0.938 }; // typed short searches, 27 cases since Jan 1 (3 new typed questions, 1st; the old code did not find them: 21/24, 0.827). Before that: 24 cases, 21/24, 0.931
 
 class Local extends ResourceLoader {
   fetch(url) {
@@ -119,7 +119,7 @@ if (process.argv.includes('--score')) {
     ['top1', 'top3', 'top5', 'mrr', 'keyTerms', 'shown'].forEach((k) => OLDER.forEach((o, i) => assert.ok(s.older[i][k] >= o[k], 'the first ' + o.n + ' cases, ' + k + ' fell below ' + o[k] + ': ' + JSON.stringify(s.older[i]))));
     assert.ok(s.snip.shown >= SFLOOR.shown && s.snip.labels <= SFLOOR.labels, 'snippets fell below ' + JSON.stringify(SFLOOR) + ': ' + JSON.stringify(s.snip));
     ['top1', 'top3', 'top5'].forEach((k) => assert.ok(s.bank[k] >= BFLOOR[k], 'questions with choices, ' + k + ' fell below ' + BFLOOR[k] + ': ' + JSON.stringify(s.bank)));
-    assert.ok(s.typed.n >= 24, 'typed cases are only ever added');
+    assert.ok(s.typed.n >= 27, 'typed cases are only ever added');
     assert.deepEqual(s.typed.rows.filter((r) => /NO TARGET/.test(r.notes)).map((r) => r.id), [], 'each typed case must point at something the app really has');
     ['top1', 'top3', 'mrr'].forEach((k) => assert.ok(s.typed[k] >= TFLOOR[k], 'typed ' + k + ' fell below its floor ' + TFLOOR[k] + ': ' + JSON.stringify(s.typed)));
   });

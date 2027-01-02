@@ -101,7 +101,10 @@
     {"id":"t-fp513-hpr","c":"FP513","q":"holding period return","want":"HPR = \\(ending value"},
     {"id":"t-fp512-replacement-cost","c":"FP512","q":"replacement cost","want":"replacement cost"},
     {"id":"t-fp512-term-insurance","c":"FP512","q":"term insurance","want":"term (life )?insurance"},
-    {"id":"t-fp511-five-year","c":"FP511","q":"5 year rule","want":"5-year|five-year"}
+    {"id":"t-fp511-five-year","c":"FP511","q":"5 year rule","want":"5-year|five-year"},
+    {"id":"t-fp511-good-current-ratio","c":"FP511","q":"what is a good current ratio","want":"current ratio"},
+    {"id":"t-fp512-whole-life-parts","c":"FP512","q":"what parts of whole life insurance are guaranteed","want":"three guaranteed components|Guaranteed premium, guaranteed death"},
+    {"id":"t-fp513-end-reinvestment-risk","c":"FP513","q":"how do you get rid of reinvestment risk","want":"reinvestment rate risk"}
   ],
   "_asks": "Story questions whose last sentence names the measure (Jack, Dec 23 2026). `ask` is the topic chip that must lead, `want` the first result, `ok` every other word that may be a key term: anything else is a story word. asks = tuned on. asksFresh = written before the code was final and scored once each (first ten: right topic first 8, no story word 6; second ten: 10 and 5), then used to fix general causes, so they are no longer fresh.",
   "asks": [

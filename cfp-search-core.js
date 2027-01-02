@@ -691,17 +691,37 @@
     return s.length >= 110 || s.split(/\s+/).length >= 16 || /\n\s*(?:[a-d][.)]|\([a-d]\))\s/i.test(s);
   }
 
+  // A short question typed in everyday words ("how long does cobra last", "what does a positive alpha mean").
+  // Its everyday words sharpen the order but are not required, and when fewer than THIN results hold every other word,
+  // results that miss one of them are listed too: before, one page that happened to hold them all hid the right card.
+  // Keyword searches ("zero coupon bond") are unchanged. Search lab, Jan 1 2027.
+  var ASKS = /^\s*(?:what|whats|which|who|whose|when|where|why|how|is|are|was|were|does|do|did|can|could|should|will|would|must|if|explain)\b/i;
+  var THIN = 5, TALKW = 0.15;
+  // FILLER without the words that are half of a study term (put option, own occupation, information ratio, case study ...).
+  var TALK = (function () {
+    var o = toSet('find finds found include includes included offered type types kind kinds sort steps difference differences different mean means work works let lets keep keeps give gives get gets got go goes use uses used using need needs count counts happening try look learn show thing things way ways people person much big bigger really actually exactly treated handled');
+    Object.keys(FILLER).forEach(function (w) { o[w] = 1; });
+    'option options own owns owned information case section statement statements current entire age aged client clients planner planners advisor recommendation recommendations assumed new extra even'.split(' ').forEach(function (w) { delete o[w]; });
+    return o;
+  })();
+  function asksInWords(q) { return ASKS.test(q) || /\?\s*$/.test(q) || words(q).length >= 7; }
+
   // Search. query: string (typed) or {terms:[{t}], paste:true}. Returns ranked hits:
   // [{e (index entry), doc, score, cov (0..1 share of key-term weight matched), hits:{term:matchedIndexTerm}}]
   function search(ix, query, opts) {
     opts = opts || {};
-    var terms;
+    var terms, talk = false;
     if (typeof query === 'string') {
+      talk = asksInWords(query);
       var seen = Object.create(null), digit = Object.create(null);
       // "5 year rule" typed with a bare digit reads as "five year rule" (an optional number word, see SOFTNUM).
       query = query.replace(/\b([2-9]|10)\s+(?=[a-z])/gi, function (_, n) { digit[NUMW[n]] = n; return NUMW[n] + ' '; });
       var all0 = tokens(query, { soft: 1 }), hard = Object.create(null);
       all0.forEach(function (x) { if (digit[x.w]) x.w = digit[x.w]; });
+      if (talk) {
+        var said = all0.filter(function (x) { return !x.soft && !x.abbr && !digit[x.w] && TALK[x.w]; });
+        if (all0.filter(function (x) { return !x.soft && !SOFTNUM[x.t]; }).length - said.length >= 2) said.forEach(function (x) { x.soft = TALKW; });
+      }
       all0.forEach(function (x) { if (!x.soft) hard[x.t] = 1; });
       terms = all0.filter(function (x) { if (seen[x.t] || (x.soft && hard[x.t])) return false; seen[x.t] = 1; return true; });
     } else terms = query.terms || [];
@@ -711,7 +731,7 @@
     var groups = terms.map(function (x) {
       var alts = expand(ix, x.t);
       var w = alts.length ? Math.max(0.4, idf(ix, alts[0].t)) : 0;
-      return { t: x.t, w: x.soft ? w * 1 : w, alts: alts, word: x.w, soft: x.soft };
+      return { t: x.t, w: x.soft ? w * x.soft : w, alts: alts, word: x.w, soft: x.soft };
     }).filter(function (g) { return g.alts.length; });
     var maxW = groups.reduce(function (m, g) { return Math.max(m, g.w); }, 0) || 1;
     var totalW = groups.reduce(function (s, g) { return s + g.w; }, 0);
@@ -761,14 +781,16 @@
       var lenNorm = 1 + (opts.paste ? 0.25 : 0.18) * Math.log(1 + e.len / 120) / Math.LN2;
       var typeW = opts.typeWeight && opts.typeWeight(e.doc) || 1;
       var score = sc / lenNorm * Math.pow(0.25 + cov, 2) * near * typeW * (ask ? 1 + 2 * about(e) : 1) *
-        (opts.paste && e.doc.type === 'card' && e.headN <= SHORTFRONT ? 1 + 0.5 * frontShare(e, groups, hits, totalW) : 1);
+        ((opts.paste || talk && groups.length > 2) && e.doc.type === 'card' && e.headN <= SHORTFRONT ? 1 + (talk ? 0.75 : 0.5) * frontShare(e, groups, hits, totalW) : 1);
       res.push({ e: e, doc: e.doc, score: score, cov: cov, n: nGot, req: nReq, hits: hits });
     });
     var all = groups.length, partial = false;
     if (!opts.paste && all > 1) {
       var need = groups.filter(function (g) { return !SOFTNUM[g.t] && !g.soft; }).length;
       var full = need ? res.filter(function (r) { return r.req === need; }) : res.filter(function (r) { return r.n === all; });
-      if (full.length) res = full; else partial = true;
+      if (!full.length) partial = true;
+      else if (talk && need > 1 && full.length < THIN) res = res.filter(function (r) { return r.req >= need - 1; });
+      else res = full;
     }
     res.sort(function (a, b) { return b.score - a.score; });
     // Dropping a chip that the family's name holds switches this off.

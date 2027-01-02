@@ -449,3 +449,15 @@ test('pasted: "what type of risk" does not hide the section that never says so; 
   assert.ok(C.keyTerms(ix, 'A dealer offers a bond with an annual coupon of 5% for $940. What current yield does it offer?', 10)[0].phrase, 'a measure stays the topic');
   assert.ok(!C.topicOf(ix, 'The coupon is paid twice a year. What is the current yield?').member);
 });
+test('typed question: everyday words are not required and a page that holds every word does not hide the right card; keyword searches stay strict (Jan 1)', () => {
+  const docs = [{ id: 'cash', type: 'reader', title: 'Ratios overview', text: 'A good reserve ratio helps. Current bills are paid first, and the reserve sits beside the liquid ratio page.' },
+    { id: 'res', type: 'card', title: 'Reserve ratio', text: 'Which reserve ratio level is preferred? \u2014 Above one.' },
+    { id: 'col', type: 'reader', title: 'Collar page', text: 'To remove a collar, replace the hedge and its margin; a collar risk note.' },
+    { id: 'hdg', type: 'card', title: 'Collar hedge', text: 'How does a collar hedge work? \u2014 Buy a put and write a call.' }].concat(DOCS), ix = C.buildIndex(docs);
+  const a = C.search(ix, 'what is a good reserve ratio');
+  assert.equal(a.partial, false); assert.equal(a.hits[0].doc.id, 'res', '"good" ranks but never filters');
+  const b = C.search(ix, 'how do you remove a collar hedge');
+  assert.equal(b.partial, false); assert.ok(b.hits.some((h) => h.doc.id === 'hdg'), 'an entry that misses one word is listed too');
+  assert.ok(!C.search(ix, 'remove collar hedge').hits.some((h) => h.doc.id === 'hdg'), 'a keyword search still needs every word');
+  assert.ok(C.search(ix, 'what is a put option').groups.every((g) => !g.soft), 'option is a study word');
+});
